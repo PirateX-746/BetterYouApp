@@ -36,7 +36,8 @@ const ADMIN_PREFIX = "/admin";
 
 /**
  * Each portal has its own address: admin.<domain> for the console,
- * practitioner.<domain> for everything else. A page opened on the wrong one
+ * practice.<domain> for everything else (practitioner.<domain>, the old
+ * address, is still recognised). A page opened on the wrong one
  * is sent to the same path on the right one. Other hosts (the Railway URL,
  * localhost) serve every page, as before.
  */
@@ -49,7 +50,7 @@ const startsWithAny = (pathname: string, list: string[]) =>
 
 function portalOfHost(host: string): "admin" | "practitioner" | null {
   if (host.startsWith("admin.")) return "admin";
-  if (host.startsWith("practitioner.")) return "practitioner";
+  if (host.startsWith("practice.") || host.startsWith("practitioner.")) return "practitioner";
   return null;
 }
 
@@ -82,7 +83,8 @@ function consolePath(pathname: string) {
 function swapPortalHost(request: NextRequest, host: string, to: "admin" | "practitioner") {
   // Built from the Host header: behind the proxy, request.nextUrl carries
   // the server's bind address ("[::]"), not the public domain.
-  const target = host.replace(/:\d+$/, "").replace(/^(admin|practitioner)\./, `${to}.`);
+  const label = to === "admin" ? "admin" : "practice";
+  const target = host.replace(/:\d+$/, "").replace(/^(admin|practice|practitioner)\./, `${label}.`);
   const { pathname, search } = request.nextUrl;
   const path =
     to === "admin" ? consolePath(pathname) : pathname === PORTAL_LOGIN[to] ? "/" : pathname;

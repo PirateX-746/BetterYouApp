@@ -100,7 +100,7 @@ export function emailLayout(opts: {
   const logo = emailLogoUrl();
   const site = (process.env.FRONTEND_URL || '').replace(/\/+$/, '');
   const siteLabel = site.startsWith('https://')
-    ? site.replace(/^https:\/\/(practitioner\.|admin\.|www\.)?/, '')
+    ? site.replace(/^https:\/\/(practice\.|practitioner\.|admin\.|www\.)?/, '')
     : '';
   const mark = logo
     ? `<img src="${e(logo)}" width="36" height="36" alt="" style="display:block;border:0;border-radius:9px;">`
