@@ -153,6 +153,7 @@ export default function PractitionerSidebar({ open, setOpen }: SidebarProps) {
               <Link
                 key={href}
                 href={href}
+                data-help={`nav-${href.slice(1)}`}
                 aria-current={active ? "page" : undefined}
                 title={collapsed ? label : undefined}
                 aria-label={collapsed ? label : undefined}
@@ -249,6 +250,7 @@ export default function PractitionerSidebar({ open, setOpen }: SidebarProps) {
             <Link
               key={href}
               href={href}
+              data-help={`bottomnav-${href.slice(1)}`}
               aria-label={label}
               aria-current={active ? "page" : undefined}
               className="relative flex flex-col items-center gap-1 px-2 py-1 shrink-0"

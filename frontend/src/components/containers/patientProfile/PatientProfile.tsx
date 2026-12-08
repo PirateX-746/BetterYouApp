@@ -255,7 +255,7 @@ export default function PatientProfilePage() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <Button variant="secondary" size="sm" onClick={() => setEditOpen(true)}>
+            <Button variant="secondary" size="sm" onClick={() => setEditOpen(true)} data-help="edit-patient-btn">
               <Pencil aria-hidden /> Edit patient
             </Button>
             {/* Patient portal is off until the next phase, so patients can't sign in
@@ -307,6 +307,7 @@ export default function PatientProfilePage() {
           onChange={setActiveTab}
           label="Patient record"
           idBase={tabsId}
+          helpPrefix="patient-tab"
           className="px-2 sm:px-4 border-t border-primary/10 border-b-0 bg-bg-card"
         />
       </Card>
@@ -318,6 +319,7 @@ export default function PatientProfilePage() {
           <Card className="p-4 md:p-5 space-y-5">
             <Segmented
               label="EMR notes"
+              helpPrefix="emr-view"
               value={emrView}
               onChange={(v) => {
                 setFocusNote(undefined);
@@ -342,6 +344,7 @@ export default function PatientProfilePage() {
           <Card className="p-4 md:p-5 space-y-5">
             <Segmented
               label="Care plan"
+              helpPrefix="care-view"
               value={careView}
               onChange={setCareView}
               options={[
@@ -507,6 +510,7 @@ function EditPatientDialog({
       onClose={onClose}
       title="Edit patient"
       subtitle="Changes apply to the patient record immediately."
+      maxWidth="sm:max-w-2xl"
       footer={
         <div className="flex justify-end gap-2 w-full">
           <Button type="button" variant="secondary" onClick={onClose} disabled={saving}>
@@ -518,7 +522,7 @@ function EditPatientDialog({
         </div>
       }
     >
-      <form id="edit-patient-form" onSubmit={handleSubmit(onSubmit)} className="space-y-6" noValidate>
+      <form id="edit-patient-form" onSubmit={handleSubmit(onSubmit)} className="space-y-6" noValidate data-help="edit-patient-form">
         {serverError && (
           <div role="alert" className="flex items-start gap-2 text-body text-danger-strong bg-danger-light px-3.5 py-2.5 rounded-xl">
             <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden />
@@ -592,7 +596,7 @@ function EditPatientDialog({
             <Field label="Relationship" htmlFor="ec-rel" error={err("emergencyContactRelation")}>
               <input id="ec-rel" {...register("emergencyContactRelation")} placeholder="e.g. Spouse" className={inputClass} />
             </Field>
-            <Field label="Phone" htmlFor="ec-phone" error={err("emergencyContactPhone")}>
+            <Field label="Phone" htmlFor="ec-phone" error={err("emergencyContactPhone")} className="sm:col-span-2">
               <Controller
                 control={control}
                 name="emergencyContactPhone"

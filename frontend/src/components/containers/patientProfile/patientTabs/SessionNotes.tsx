@@ -211,7 +211,7 @@ export default function SessionNotesTab({ focusId }: { focusId?: string }) {
           {notes.length} note{notes.length !== 1 ? "s" : ""} · what happened in each session, and the plan to follow up.
         </p>
         {!showForm && (
-          <Button size="sm" onClick={() => setShowForm(true)}>
+          <Button size="sm" onClick={() => setShowForm(true)} data-help="add-session-note-btn">
             <Plus aria-hidden />
             Add note
           </Button>
@@ -219,7 +219,7 @@ export default function SessionNotesTab({ focusId }: { focusId?: string }) {
       </div>
 
       {showForm && (
-        <form ref={formRef} onSubmit={handleSubmit} className="rounded-xl border border-border-light bg-bg-subtle p-4 md:p-5 space-y-6" noValidate>
+        <form ref={formRef} onSubmit={handleSubmit} data-help="session-note-form" className="rounded-xl border border-border-light bg-bg-subtle p-4 md:p-5 space-y-6" noValidate>
           <FieldGroup legend="Session">
             <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_11rem] gap-3">
               <Field label="Title" htmlFor="sn-title" required>

@@ -234,6 +234,7 @@ export default function MedicationsTab() {
           )}
           <Button
             size="sm"
+            data-help="add-medication-btn"
             onClick={() => {
               setShowForm((v) => !v);
               if (showForm) resetForm();

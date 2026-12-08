@@ -114,6 +114,7 @@ System font (SF on Apple devices). Size-specific tracking is built into the scal
 | Resting card | — | `shadow-xs` + `border-border/70` |
 | Raised (hover/sticky) | — | `shadow-md` |
 | Floating (menus, dialogs) | — | `shadow-lg` |
+| Floating chrome (help assistant panel) | — | `shadow-float`; the round accent launcher uses `shadow-float-brand` |
 
 Spacing uses the 4px Tailwind scale. Defaults: page sections `gap-5/6`,
 card padding `px-5 py-4`, field gap `gap-3`, field group gap `space-y-6`.
@@ -239,6 +240,19 @@ optional **tertiary** action (the header keeps the primary "Add"). Use
   and `pt-topbar` / `pb-bottomnav` to offset scrolling content under them. Any
   new bottom-pinned surface (sheet footer, composer) adds `pb-safe-b`. Use
   `100dvh`, not `h-screen`, for full-height shells.
+
+- **Help assistant**: a round accent launcher fixed bottom-right (above the
+  bottom nav on mobile) opens a 380px floating panel (`shadow-float`; full
+  screen on phones). It's mounted once in the practitioner layout, so it stays
+  open across pages; its conversation is in sessionStorage and cleared on
+  logout. Guides live in `lib/helpGuides.ts` — keep their step text in step
+  with on-screen labels. Don't add other floating corner widgets there. The
+  launcher can be dragged (or moved with Shift + arrows) to any corner; the
+  panel opens from that corner.
+- **"Show me" tours** (`help/HelpTour.tsx`) highlight elements by their
+  `data-help="…"` tag. When you rename or move a button a guide points at,
+  keep its `data-help` tag; `TabBar`, `Segmented` (`helpPrefix`) and
+  `DataTable` (`helpId`) can tag themselves.
 
 ### Record / detail page (see `patientProfile/PatientProfile.tsx`)
 1. **Identity card**: avatar, name (`title-1`) + status badge, inline facts
