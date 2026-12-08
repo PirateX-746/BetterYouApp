@@ -114,6 +114,7 @@ export default function QuickAddPatientDialog({
       <form
         onSubmit={handleSubmit(onSubmit)}
         noValidate
+        data-help="quick-add-form"
         className="space-y-4"
       >
         {serverError && (

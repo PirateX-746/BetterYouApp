@@ -333,7 +333,7 @@ export default function MedicalDocuments({ patientId, openId }: Props) {
             {/* ================= HEADER ================= */}
             <div className="flex items-center justify-between gap-3 mb-5">
                 <p className="text-footnote text-text-secondary">Evaluations, risk assessments, filed session assessments and scans.</p>
-                <Button size="sm" onClick={() => setShowTypeModal(true)}>
+                <Button size="sm" onClick={() => setShowTypeModal(true)} data-help="add-document-btn">
                     <Plus aria-hidden />
                     Add document
                 </Button>
@@ -440,6 +440,7 @@ export default function MedicalDocuments({ patientId, openId }: Props) {
                         role="dialog"
                         aria-modal="true"
                         aria-labelledby="document-type-title"
+                        data-help="document-type-picker"
                         className="w-full max-w-xl p-6"
                         style={{
                             background: "var(--bg-card)",

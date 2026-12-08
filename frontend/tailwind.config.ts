@@ -133,6 +133,8 @@ const config: Config = {
         sm: "var(--shadow-sm)",
         md: "var(--shadow-md)",
         lg: "var(--shadow-lg)",
+        float: "var(--shadow-float)",
+        "float-brand": "var(--shadow-float-brand)",
       },
 
       /* Two radii (see DESIGN_SYSTEM.md): controls — buttons, inputs, menu

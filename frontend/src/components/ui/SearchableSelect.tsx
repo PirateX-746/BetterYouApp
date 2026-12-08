@@ -256,6 +256,7 @@ export default function SearchableSelect({
                 id={optionId(filtered.length)}
                 role="option"
                 aria-selected={false}
+                data-help="searchable-select-create"
                 onClick={runCreate}
                 onMouseEnter={() => setActive(filtered.length)}
                 className={`mt-1 flex items-center gap-2 px-3.5 py-2.5 text-sm font-medium text-primary cursor-pointer border-t border-border-light transition ${

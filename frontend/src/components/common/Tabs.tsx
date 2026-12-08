@@ -27,6 +27,7 @@ export function TabBar<T extends string>({
   label,
   className = "",
   idBase,
+  helpPrefix,
 }: {
   items: TabItem<T>[];
   value: T;
@@ -36,6 +37,8 @@ export function TabBar<T extends string>({
   className?: string;
   /** Shared with tabPanelProps; defaults to a generated id. */
   idBase?: string;
+  /** Tags each tab `data-help="<prefix>-<id>"` for Help Assistant tours. */
+  helpPrefix?: string;
 }) {
   const generated = useId();
   const base = idBase ?? generated;
@@ -75,6 +78,7 @@ export function TabBar<T extends string>({
             role="tab"
             type="button"
             id={`${base}-tab-${id}`}
+            data-help={helpPrefix ? `${helpPrefix}-${id}` : undefined}
             aria-selected={active}
             aria-controls={`${base}-panel-${id}`}
             tabIndex={active ? 0 : -1}
@@ -125,11 +129,14 @@ export function Segmented<T extends string>({
   value,
   onChange,
   label,
+  helpPrefix,
 }: {
   options: { value: T; label: ReactNode }[];
   value: T;
   onChange: (v: T) => void;
   label: string;
+  /** Tags each option `data-help="<prefix>-<value>"` for Help Assistant tours. */
+  helpPrefix?: string;
 }) {
   return (
     <div role="radiogroup" aria-label={label} className="inline-flex p-[3px] rounded-md bg-bg-hover">
@@ -141,6 +148,7 @@ export function Segmented<T extends string>({
             type="button"
             role="radio"
             aria-checked={on}
+            data-help={helpPrefix ? `${helpPrefix}-${o.value}` : undefined}
             onClick={() => onChange(o.value)}
             className={`h-8 px-3 rounded-[6px] text-footnote whitespace-nowrap cursor-pointer transition-[background-color,color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
               on ? "bg-bg-card text-text-primary font-semibold shadow-sm" : "text-text-secondary font-medium hover:text-text-primary"

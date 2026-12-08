@@ -97,7 +97,7 @@ export default function ManageAvailabilityDialog({
       subtitle="Block times you're unavailable"
     >
           {/* Add block form */}
-          <div className="bg-bg-hover border border-border rounded-2xl p-4 space-y-3">
+          <div data-help="availability-form" className="bg-bg-hover border border-border rounded-2xl p-4 space-y-3">
             <h3 className="text-xs font-semibold text-text-secondary uppercase tracking-wide">
               Add Block
             </h3>
@@ -139,6 +139,7 @@ export default function ManageAvailabilityDialog({
             />
 
             <button
+              data-help="availability-add-btn"
               onClick={handleBlock}
               disabled={isSubmitting}
               className="w-full flex items-center justify-center gap-2 py-2.5 bg-primary text-white text-sm font-medium rounded-xl hover:bg-primary-hover transition disabled:opacity-50"

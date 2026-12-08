@@ -161,7 +161,7 @@ export default function PracticeHoursTab() {
       </div>
 
       {/* Day rows */}
-      <div className="divide-y divide-border rounded-2xl border border-border overflow-hidden">
+      <div data-help="practice-hours-days" className="divide-y divide-border rounded-2xl border border-border overflow-hidden">
         {DAYS.map(({ key, label }) => {
           const day = hours[key];
           return (
@@ -239,7 +239,7 @@ export default function PracticeHoursTab() {
             <RotateCcw size={14} className="mr-1.5" />
             Reset
           </Button>
-          <Button onClick={handleSave} disabled={!isDirty || saving}>
+          <Button onClick={handleSave} disabled={!isDirty || saving} data-help="practice-hours-save-btn">
             {saving ? (
               <Loader2 size={14} className="animate-spin mr-1.5" />
             ) : (

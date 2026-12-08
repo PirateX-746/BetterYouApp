@@ -1,3 +1,5 @@
+import { resetHelpAssistant } from "./helpAssistantStore";
+
 /**
  * Session-scoped keys only — deliberately excludes device-level prefs like
  * "portalPin" and "theme", which should survive logout/401 and not force the
@@ -13,6 +15,8 @@ const SESSION_STORAGE_KEYS = ["role", "name", "userId", "email", "portalLocked"]
 const SESSION_STORAGE_PREFIXES = ["by.assess.", "by.recent."];
 
 export function clearSessionStorage() {
+  // Help Assistant conversation (questions may name patients).
+  resetHelpAssistant();
   for (const key of SESSION_STORAGE_KEYS) {
     localStorage.removeItem(key);
   }
