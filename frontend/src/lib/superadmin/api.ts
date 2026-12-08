@@ -471,8 +471,15 @@ export function useAsync<T>(
   const [nonce, setNonce] = useState(0);
   const silentRef = useRef(false);
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const run = useCallback(fn, deps);
+  // Callers pass plain values (ids, filter strings) as deps; a JSON key lets
+  // the effect re-run when they change without a non-literal deps array.
+  const depsKey = JSON.stringify(deps);
+  // Always call the caller's latest fn. Declared before the fetch effect so
+  // it is updated first on every commit.
+  const fnRef = useRef(fn);
+  useEffect(() => {
+    fnRef.current = fn;
+  });
 
   useEffect(() => {
     let cancelled = false;
@@ -486,7 +493,7 @@ export function useAsync<T>(
       setError(null);
     }
 
-    run()
+    fnRef.current()
       .then((res) => {
         if (cancelled) return;
         setData(res);
@@ -512,7 +519,7 @@ export function useAsync<T>(
     return () => {
       cancelled = true;
     };
-  }, [run, nonce]);
+  }, [depsKey, nonce]);
 
   const reload = useCallback(() => setNonce((n) => n + 1), []);
   const refresh = useCallback(() => {

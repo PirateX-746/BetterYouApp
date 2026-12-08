@@ -160,6 +160,9 @@ export function AssessmentEditor({
 
   /* ───── autosave ───── */
 
+  // flush() re-runs itself when edits arrive mid-save; it goes through a ref
+  // so it always calls the latest version (not one captured before it existed).
+  const flushRef = useRef<() => Promise<boolean>>(async () => true);
   const flush = useCallback(async (): Promise<boolean> => {
     if (inFlight.current) {
       await inFlight.current;
@@ -198,9 +201,12 @@ export function AssessmentEditor({
     })();
     inFlight.current = run;
     const ok = await run;
-    if (ok && dirtyRef.current) return flush(); // edits made while saving
+    if (ok && dirtyRef.current) return flushRef.current(); // edits made while saving
     return ok;
   }, [id]);
+  useEffect(() => {
+    flushRef.current = flush;
+  }, [flush]);
 
   const update = (fn: (f: Form) => Form) => {
     const prev = formRef.current!;

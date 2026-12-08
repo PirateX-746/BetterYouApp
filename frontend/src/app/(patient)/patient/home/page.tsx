@@ -111,7 +111,8 @@ export default function HomePage() {
   }, [userId]);
 
   /* ── Derived ── */
-  const now = Date.now();
+  // Read once per visit (not on every render) so derived lists stay stable.
+  const [now] = useState(() => Date.now());
 
   const normalized = useMemo(
     () =>
