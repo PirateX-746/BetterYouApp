@@ -31,11 +31,13 @@ function loadIndex(): Promise<HelpIndex> {
   return indexPromise;
 }
 
-function replyFor(entry: HelpEntry, related: HelpEntry[] = []): HelpMessage {
+function replyFor(entry: HelpEntry, related: HelpEntry[] = [], asked?: string): HelpMessage {
   return entry.kind === "guide"
-    ? { id: newMessageId(), from: "bot", kind: "guide", guideId: entry.id, related }
-    : { id: newMessageId(), from: "bot", kind: "faq", faqId: entry.id, question: entry.title, answer: entry.answer, related };
+    ? { id: newMessageId(), from: "bot", kind: "guide", guideId: entry.id, related, asked }
+    : { id: newMessageId(), from: "bot", kind: "faq", faqId: entry.id, question: entry.title, answer: entry.answer, related, asked };
 }
+
+const sameEntry = (a: HelpEntry, b: HelpEntry) => a.kind === b.kind && a.id === b.id;
 
 const push = (...messages: HelpMessage[]) =>
   setHelpState((s) => ({ ...s, messages: [...s.messages, ...messages] }));
@@ -54,12 +56,39 @@ export function useHelpAssistant() {
     if (!text) return;
     push({ id: newMessageId(), from: "user", text });
 
-    const { best, related, suggestions } = searchHelp(await loadIndex(), text);
+    const result = searchHelp(await loadIndex(), text);
     push(
-      best
-        ? replyFor(best.entry, related.map((h) => h.entry))
-        : { id: newMessageId(), from: "bot", kind: "nomatch", suggestions: suggestions.map((h) => h.entry) },
+      result.kind === "answer"
+        ? replyFor(result.best.entry, result.related.map((h) => h.entry), text)
+        : result.kind === "unsure"
+          ? { id: newMessageId(), from: "bot", kind: "unsure", options: result.options.map((h) => h.entry) }
+          : { id: newMessageId(), from: "bot", kind: "nomatch", suggestions: result.suggestions.map((h) => h.entry) },
     );
+  }, []);
+
+  /** "Did this help?" Yes just says thanks; No offers the next-best answers and support. */
+  const giveFeedback = useCallback(async (messageId: string, helpful: boolean) => {
+    const message = getHelpState().messages.find((m) => m.id === messageId);
+    if (!message || message.from !== "bot" || (message.kind !== "guide" && message.kind !== "faq")) return;
+    setHelpState((s) => ({
+      ...s,
+      messages: s.messages.map((m) => (m.id === messageId ? ({ ...m, feedback: helpful ? "yes" : "no" } as HelpMessage) : m)),
+    }));
+    if (helpful) return;
+
+    const answered: HelpEntry =
+      message.kind === "guide"
+        ? { kind: "guide", id: message.guideId, title: "" }
+        : { kind: "faq", id: message.faqId, title: message.question, answer: message.answer };
+    let alternatives: HelpEntry[] = [];
+    if (message.asked) {
+      const r = searchHelp(await loadIndex(), message.asked);
+      const hits = r.kind === "answer" ? [r.best, ...r.related] : r.kind === "unsure" ? r.options : r.suggestions;
+      alternatives = hits.map((h) => h.entry).filter((e) => !sameEntry(e, answered)).slice(0, 3);
+    } else {
+      alternatives = message.related.slice(0, 3);
+    }
+    push({ id: newMessageId(), from: "bot", kind: "followup", alternatives });
   }, []);
 
   /** Show a guide or FAQ picked from a chip or suggestion. */
@@ -83,5 +112,5 @@ export function useHelpAssistant() {
     setHelpState((s) => ({ ...s, open: true, tour: null }));
   }, []);
 
-  return { ...state, setOpen, ask, openEntry, startOver, startTour, goToStep, endTour };
+  return { ...state, setOpen, ask, openEntry, giveFeedback, startOver, startTour, goToStep, endTour };
 }

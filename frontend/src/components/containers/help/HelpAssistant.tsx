@@ -4,7 +4,19 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type Keyboard
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { animate, AnimatePresence, motion, useMotionValue, useReducedMotion, type PanInfo } from "framer-motion";
-import { LifeBuoy, Play, RotateCcw, SendHorizontal, X } from "lucide-react";
+import {
+  BookOpen,
+  ChevronRight,
+  CircleHelp,
+  LifeBuoy,
+  MessageCircleQuestion,
+  Play,
+  RotateCcw,
+  SendHorizontal,
+  ThumbsDown,
+  ThumbsUp,
+  X,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { inputClass } from "@/components/common/Field";
 import { usePractitionerChat } from "@/contexts/PractitionerChatContext";
@@ -60,44 +72,103 @@ function BotBubble({ children, wide }: { children: ReactNode; wide?: boolean }) 
   );
 }
 
+/**
+ * Tappable topics: one full-width row each (icon · title · chevron), grouped
+ * in one surface. Long FAQ questions wrap cleanly, and rows are big enough
+ * to hit on a phone.
+ */
 function Chips({ entries, onPick, label }: { entries: HelpEntry[]; onPick: (e: HelpEntry) => void; label: string }) {
   return (
-    <ul aria-label={label} className="flex flex-wrap gap-2">
-      {entries.map((e) => (
-        <li key={`${e.kind}-${e.id}`} className="max-w-full">
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            className="rounded-full h-auto min-h-8 py-1.5 whitespace-normal text-left"
-            onClick={() => onPick(e)}
-          >
-            {e.title}
-          </Button>
-        </li>
-      ))}
+    <ul
+      aria-label={label}
+      className="overflow-hidden rounded-xl border border-border-light bg-bg-card divide-y divide-border-light"
+    >
+      {entries.map((e) => {
+        const Icon = e.kind === "guide" ? BookOpen : CircleHelp;
+        return (
+          <li key={`${e.kind}-${e.id}`}>
+            <button
+              type="button"
+              onClick={() => onPick(e)}
+              className="group flex min-h-11 w-full items-center gap-2.5 px-3 py-2.5 text-left text-footnote font-medium text-text-primary transition-colors duration-150 hover:bg-bg-hover focus-visible:outline-none focus-visible:bg-bg-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40"
+            >
+              <Icon size={15} className="shrink-0 text-primary-strong" aria-hidden />
+              <span className="min-w-0 flex-1">{e.title}</span>
+              <ChevronRight
+                size={15}
+                className="shrink-0 text-text-light transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none"
+                aria-hidden
+              />
+            </button>
+          </li>
+        );
+      })}
     </ul>
   );
+}
+
+/** A small heading over a topic list. */
+function ListHeading({ children }: { children: ReactNode }) {
+  return <p className="px-1 text-caption font-medium text-text-secondary">{children}</p>;
 }
 
 function Related({ entries, onPick }: { entries: HelpEntry[]; onPick: (e: HelpEntry) => void }) {
   if (entries.length === 0) return null;
   return (
-    <div className="space-y-2 pt-1">
-      <p className="text-caption text-text-secondary">Related</p>
+    <div className="space-y-1.5 pt-1">
+      <ListHeading>You might also need</ListHeading>
       <Chips entries={entries} onPick={onPick} label="Related help" />
+    </div>
+  );
+}
+
+/** A clear way out to a person, for when the assistant can't help. */
+function SupportPrompt() {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-xl bg-bg-subtle px-3 py-2.5">
+      <p className="text-footnote text-text-secondary">Still stuck? Our support team can help.</p>
+      <Button asChild variant="secondary" size="sm">
+        <Link href="/support">
+          <MessageCircleQuestion aria-hidden />
+          Contact support
+        </Link>
+      </Button>
+    </div>
+  );
+}
+
+/** "Did this help?" under the latest answer. */
+function Feedback({ value, onAnswer }: { value?: "yes" | "no"; onAnswer: (helpful: boolean) => void }) {
+  if (value === "yes") return <p className="text-footnote text-text-secondary">Glad that helped!</p>;
+  if (value === "no") return null;
+  return (
+    <div className="flex items-center gap-1">
+      <p className="mr-1 text-footnote text-text-secondary">Did this help?</p>
+      <Button type="button" variant="ghost" size="sm" onClick={() => onAnswer(true)}>
+        <ThumbsUp aria-hidden />
+        Yes
+      </Button>
+      <Button type="button" variant="ghost" size="sm" onClick={() => onAnswer(false)}>
+        <ThumbsDown aria-hidden />
+        No
+      </Button>
     </div>
   );
 }
 
 function Message({
   message,
+  latest,
   onPick,
   onShowMe,
+  onFeedback,
 }: {
   message: HelpMessage;
+  /** The newest message: only it asks for feedback. */
+  latest: boolean;
   onPick: (e: HelpEntry) => void;
   onShowMe: (guideId: string) => void;
+  onFeedback: (messageId: string, helpful: boolean) => void;
 }) {
   if (message.from === "user") {
     return (
@@ -108,47 +179,74 @@ function Message({
     );
   }
 
-  if (message.kind === "guide") {
-    const guide = guideById(message.guideId);
-    if (!guide) return null;
+  if (message.kind === "guide" || message.kind === "faq") {
+    const guide = message.kind === "guide" ? guideById(message.guideId) : undefined;
+    if (message.kind === "guide" && !guide) return null;
     return (
       <div className="space-y-2">
         <BotBubble wide>
-          <p className="font-semibold">{guide.title}</p>
-          <ol className="mt-2.5 space-y-2">
-            {guide.steps.map((step, i) => (
-              <li key={i} className="flex gap-2.5">
-                <span
-                  aria-hidden
-                  className="mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-caption font-semibold tabular-nums text-primary-strong"
-                >
-                  {i + 1}
-                </span>
-                <span className="min-w-0">
-                  <Rich text={step.text} />
-                </span>
-              </li>
-            ))}
-          </ol>
-          {guide.tip && <p className="mt-3 text-footnote text-text-secondary">{guide.tip}</p>}
-          <Button type="button" variant="tertiary" size="sm" className="mt-3" onClick={() => onShowMe(guide.id)}>
-            <Play aria-hidden />
-            Show me
-          </Button>
+          {guide ? (
+            <>
+              <p className="font-semibold">{guide.title}</p>
+              <ol className="mt-2.5 space-y-2">
+                {guide.steps.map((step, i) => (
+                  <li key={i} className="flex gap-2.5">
+                    <span
+                      aria-hidden
+                      className="mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-caption font-semibold tabular-nums text-primary-strong"
+                    >
+                      {i + 1}
+                    </span>
+                    <span className="min-w-0">
+                      <Rich text={step.text} />
+                    </span>
+                  </li>
+                ))}
+              </ol>
+              {guide.tip && <p className="mt-3 text-footnote text-text-secondary">{guide.tip}</p>}
+              <Button type="button" variant="tertiary" size="sm" className="mt-3" onClick={() => onShowMe(guide.id)}>
+                <Play aria-hidden />
+                Show me
+              </Button>
+            </>
+          ) : (
+            message.kind === "faq" && (
+              <>
+                <p className="font-semibold">{message.question}</p>
+                <p className="mt-1.5 whitespace-pre-line text-text-primary">{message.answer}</p>
+              </>
+            )
+          )}
         </BotBubble>
-        <Related entries={message.related} onPick={onPick} />
+        {message.feedback !== "no" && <Related entries={message.related} onPick={onPick} />}
+        {(latest || message.feedback) && (
+          <Feedback value={message.feedback} onAnswer={(helpful) => onFeedback(message.id, helpful)} />
+        )}
       </div>
     );
   }
 
-  if (message.kind === "faq") {
+  if (message.kind === "unsure") {
     return (
       <div className="space-y-2">
-        <BotBubble wide>
-          <p className="font-semibold">{message.question}</p>
-          <p className="mt-1.5 whitespace-pre-line text-text-primary">{message.answer}</p>
+        <BotBubble>I want to be sure I get this right. Did you mean one of these?</BotBubble>
+        <Chips entries={message.options} onPick={onPick} label="Did you mean" />
+        <p className="px-1 text-footnote text-text-secondary">None of these? Try asking in different words.</p>
+      </div>
+    );
+  }
+
+  if (message.kind === "followup") {
+    const hasAlternatives = message.alternatives.length > 0;
+    return (
+      <div className="space-y-2">
+        <BotBubble>
+          {hasAlternatives
+            ? "Sorry that didn't help. Is it one of these? You can also ask in different words."
+            : "Sorry that didn't help. Try asking in different words, or pick a topic."}
         </BotBubble>
-        <Related entries={message.related} onPick={onPick} />
+        <Chips entries={hasAlternatives ? message.alternatives : QUICK_PICKS} onPick={onPick} label="Other answers" />
+        <SupportPrompt />
       </div>
     );
   }
@@ -158,16 +256,11 @@ function Message({
     <div className="space-y-2">
       <BotBubble>
         {hasSuggestions
-          ? "I'm not sure I found the right answer. Is it one of these?"
-          : "I couldn't find help for that. Try other words, or pick a topic below."}
+          ? "I don't have a guide for that yet. These might be related:"
+          : "Sorry, I couldn't find help for that. Try asking in different words, or pick a topic:"}
       </BotBubble>
       <Chips entries={hasSuggestions ? message.suggestions : QUICK_PICKS} onPick={onPick} label="Suggestions" />
-      <p className="text-footnote text-text-secondary">
-        Still stuck?{" "}
-        <Link href="/support" className="font-medium text-primary-strong underline-offset-4 hover:underline">
-          Contact support
-        </Link>
-      </p>
+      <SupportPrompt />
     </div>
   );
 }
@@ -179,7 +272,7 @@ function Message({
  * conversation stay put while the practitioner moves between pages.
  */
 export default function HelpAssistant() {
-  const { open, messages, tour, setOpen, ask, openEntry, startOver, startTour } = useHelpAssistant();
+  const { open, messages, tour, setOpen, ask, openEntry, giveFeedback, startOver, startTour } = useHelpAssistant();
   const pathname = usePathname();
   const { chatOpen } = usePractitionerChat();
   const reduceMotion = useReducedMotion();
@@ -404,10 +497,22 @@ export default function HelpAssistant() {
                 <BotBubble>
                   Hi! Ask me how to do something, like <span className="font-medium">“How do I add a patient?”</span>
                 </BotBubble>
-                {messages.length === 0 && <Chips entries={QUICK_PICKS} onPick={openEntry} label="Popular topics" />}
+                {messages.length === 0 && (
+                  <div className="space-y-1.5 pt-1">
+                    <ListHeading>Popular topics</ListHeading>
+                    <Chips entries={QUICK_PICKS} onPick={openEntry} label="Popular topics" />
+                  </div>
+                )}
               </div>
-              {messages.map((m) => (
-                <Message key={m.id} message={m} onPick={openEntry} onShowMe={startTour} />
+              {messages.map((m, i) => (
+                <Message
+                  key={m.id}
+                  message={m}
+                  latest={i === messages.length - 1}
+                  onPick={openEntry}
+                  onShowMe={startTour}
+                  onFeedback={giveFeedback}
+                />
               ))}
               <div ref={endRef} />
             </div>

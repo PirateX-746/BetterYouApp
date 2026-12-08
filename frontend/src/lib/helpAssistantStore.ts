@@ -9,11 +9,24 @@
 
 import type { HelpEntry } from "./helpSearch";
 
+/** Shared by answers: what was asked (to find alternatives) and the verdict. */
+interface AnswerMeta {
+  /** The typed question this answers; absent when picked from a chip. */
+  asked?: string;
+  /** "Did this help?" */
+  feedback?: "yes" | "no";
+}
+
 export type HelpMessage =
   | { id: string; from: "user"; text: string }
-  | { id: string; from: "bot"; kind: "guide"; guideId: string; related: HelpEntry[] }
-  | { id: string; from: "bot"; kind: "faq"; faqId: string; question: string; answer: string; related: HelpEntry[] }
-  | { id: string; from: "bot"; kind: "nomatch"; suggestions: HelpEntry[] };
+  | ({ id: string; from: "bot"; kind: "guide"; guideId: string; related: HelpEntry[] } & AnswerMeta)
+  | ({ id: string; from: "bot"; kind: "faq"; faqId: string; question: string; answer: string; related: HelpEntry[] } & AnswerMeta)
+  /** A few entries could fit: "Did you mean…?" */
+  | { id: string; from: "bot"; kind: "unsure"; options: HelpEntry[] }
+  /** Nothing fits. `suggestions` are loosely related, possibly none. */
+  | { id: string; from: "bot"; kind: "nomatch"; suggestions: HelpEntry[] }
+  /** After "No, that didn't help". */
+  | { id: string; from: "bot"; kind: "followup"; alternatives: HelpEntry[] };
 
 /** A "Show me" walkthrough in progress. */
 export interface HelpTour {

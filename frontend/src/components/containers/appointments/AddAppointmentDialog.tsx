@@ -337,7 +337,7 @@ export default function AddAppointmentDialog({
                 <div className="flex flex-wrap items-center gap-2 border-t border-border-light px-4 py-3">
                   {!isClosedOut && onStatusChange && hasStarted && (
                     <>
-                      <Button variant="secondary" size="sm" onClick={handleMarkCompleted} disabled={busy} loading={markingComplete}>
+                      <Button variant="secondary" size="sm" onClick={handleMarkCompleted} disabled={busy} loading={markingComplete} data-help="appointment-complete-btn">
                         {!markingComplete && <CheckCircle2 className="text-success-strong" aria-hidden />}
                         Mark completed
                       </Button>
@@ -349,7 +349,7 @@ export default function AddAppointmentDialog({
                   )}
                   {/* Assessable from the session's start, unless cancelled / no-show. */}
                   {hasStarted && event.status !== "cancelled" && event.status !== "no_show" && (
-                    <Button asChild variant="tertiary" size="sm">
+                    <Button asChild variant="tertiary" size="sm" data-help="session-assessment-btn">
                       <Link href={`/assessments?appointment=${event.id}`}>
                         <ClipboardList aria-hidden /> Session assessment
                       </Link>

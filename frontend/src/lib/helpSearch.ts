@@ -3,9 +3,19 @@
  * question is never sent anywhere.
  *
  * Both the question and every guide/FAQ go through the same normalization
- * (lowercase → drop filler words → map synonyms → light stemming), then each
- * entry is scored by how much of the question it covers. Small typos
- * ("pateint") are corrected against the index vocabulary first.
+ * (lowercase → drop filler words → map synonyms → light stemming). Small typos
+ * ("pateint") are corrected against the index vocabulary.
+ *
+ * Each entry is scored by the share of the question it explains, with words
+ * weighted by how rare they are across all entries: "password" says much more
+ * than "patient", which appears everywhere. A word the index has never seen
+ * ("delete", "export") counts fully against every entry, so questions about
+ * things we have no help for come out unsure instead of wrongly confident.
+ *
+ * The result is one of three outcomes, so the assistant never guesses:
+ *   answer  – one entry clearly fits
+ *   unsure  – a few could fit: ask "Did you mean…?"
+ *   none    – nothing fits: say so and offer topics + support
  */
 
 import type { HelpGuide } from "./helpGuides";
@@ -25,14 +35,10 @@ export interface HelpHit {
   score: number;
 }
 
-export interface HelpSearchResult {
-  /** A confident answer, or null when nothing matched well. */
-  best: HelpHit | null;
-  /** Other good matches worth offering under the answer. */
-  related: HelpHit[];
-  /** When there's no confident answer: the closest few, if any scored at all. */
-  suggestions: HelpHit[];
-}
+export type HelpSearchResult =
+  | { kind: "answer"; best: HelpHit; related: HelpHit[] }
+  | { kind: "unsure"; options: HelpHit[] }
+  | { kind: "none"; suggestions: HelpHit[] };
 
 const STOPWORDS = new Set(
   (
@@ -40,24 +46,29 @@ const STOPWORDS = new Set(
     "how what where when which who why can could would should will shall may might must " +
     "to of in on at for from by with about into onto as and or but if so then than " +
     "please help want need trying try way there here up out just also not any some " +
-    "go get got see find show open use using able let tell know"
+    "go get got see find show open use using able let tell know " +
+    "hi hello hey thanks thank ok okay sorry " +
+    "system app application website site page screen option button thing something place process " +
+    "quickly easily properly actually again now really exactly kind sort"
   ).split(" "),
 );
 
 /** Words people use interchangeably, mapped to one form. */
 const SYNONYMS: Record<string, string> = {
-  create: "add", new: "add", register: "add", enter: "add", make: "add", insert: "add", put: "add", record: "add",
-  client: "patient", clients: "patient", customer: "patient", customers: "patient", person: "patient", someone: "patient", people: "patient",
+  create: "add", new: "add", register: "add", enter: "add", make: "add", insert: "add", put: "add",
+  client: "patient", clients: "patient", customer: "patient", customers: "patient", person: "patient", people: "patient",
   appt: "appointment", appts: "appointment", booking: "book", reserve: "book", schedule: "book", scheduling: "book",
   update: "edit", change: "edit", modify: "edit", amend: "edit", fix: "edit", correct: "edit",
   doc: "document", docs: "document", file: "document", files: "document", paper: "document", attachment: "document", letter: "document",
   attach: "upload", import: "upload",
   medicine: "medication", medicines: "medication", meds: "medication", drug: "medication", drugs: "medication", prescription: "medication", prescribe: "medication", tablet: "medication",
   holiday: "leave", vacation: "leave", absence: "leave",
-  remove: "cancel", delete: "cancel",
+  colour: "color", colours: "color", colors: "color",
   passcode: "pin",
-  colour: "color",
-  opening: "hour", working: "hour", timing: "hour", timings: "hour",
+  opening: "hour", timing: "hour", timings: "hour",
+  notification: "notify", notifications: "notify", alert: "notify", alerts: "notify",
+  photo: "picture", image: "picture", pic: "picture",
+  search: "find", lookup: "find", locate: "find",
 };
 
 function stem(word: string): string {
@@ -70,11 +81,19 @@ function stem(word: string): string {
   return w;
 }
 
+/** Multi-word expressions that mean one thing, applied before splitting. */
+const EXPRESSIONS: [RegExp, string][] = [
+  [/\b(not|isnt|doesnt|dont|wont|cant|cannot|stopped|stop) (work|working|load|loading|open|opening)\b/g, "broken"],
+  [/\bworking (hours|days|time|times)\b/g, "hours"],
+  [/\bno[ -]?show\b/g, "noshow"],
+  [/\bdidnt (show|come|turn up|attend)\b/g, "noshow"],
+];
+
 export function tokenize(text: string): string[] {
-  return text
-    .toLowerCase()
-    .replace(/['’]/g, "")
-    .replace(/[^a-z0-9]+/g, " ")
+  let t = text.toLowerCase().replace(/['’]/g, "");
+  t = t.replace(/[^a-z0-9]+/g, " ");
+  for (const [pattern, replacement] of EXPRESSIONS) t = t.replace(pattern, replacement);
+  return t
     .split(" ")
     .filter((w) => w && !STOPWORDS.has(w))
     .map((w) => stem(SYNONYMS[w] ?? w));
@@ -104,11 +123,15 @@ interface IndexedEntry {
   weak: Set<string>;
   /** Keyword phrases (as token lists) that earn a bonus when fully present. */
   phrases: string[][];
+  /** Tokens that rule this entry out. */
+  excludes: Set<string>;
 }
 
 export interface HelpIndex {
   entries: IndexedEntry[];
   vocabulary: string[];
+  /** Rarity weight per known token. Unknown tokens weigh UNKNOWN_WEIGHT. */
+  weights: Map<string, number>;
 }
 
 export function buildHelpIndex(guides: HelpGuide[], faqs: HelpFaq[]): HelpIndex {
@@ -121,6 +144,7 @@ export function buildHelpIndex(guides: HelpGuide[], faqs: HelpFaq[]): HelpIndex 
       strong: new Set(phrases.flat()),
       weak: new Set(),
       phrases,
+      excludes: new Set((g.excludes ?? []).flatMap(tokenize)),
     });
   }
 
@@ -132,15 +156,20 @@ export function buildHelpIndex(guides: HelpGuide[], faqs: HelpFaq[]): HelpIndex 
       strong,
       weak: new Set(tokenize(f.answer).filter((t) => !strong.has(t))),
       phrases: q.length > 1 ? [q] : [],
+      excludes: new Set(),
     });
   }
 
-  const vocab = new Set<string>();
-  for (const e of entries) {
-    e.strong.forEach((t) => vocab.add(t));
-    e.weak.forEach((t) => vocab.add(t));
-  }
-  return { entries, vocabulary: [...vocab] };
+  // Inverse document frequency over the strong tokens: rare words weigh more.
+  const df = new Map<string, number>();
+  for (const e of entries) e.strong.forEach((t) => df.set(t, (df.get(t) ?? 0) + 1));
+  const n = entries.length;
+  const weights = new Map<string, number>();
+  df.forEach((count, t) => weights.set(t, Math.log(1 + n / count)));
+
+  const vocab = new Set<string>(df.keys());
+  for (const e of entries) e.weak.forEach((t) => vocab.add(t));
+  return { entries, vocabulary: [...vocab], weights };
 }
 
 /** Replace a word the index doesn't know with its closest known spelling. */
@@ -160,36 +189,57 @@ function correct(token: string, index: HelpIndex): string {
   return best;
 }
 
-const WEAK_WEIGHT = 0.35;
-const PHRASE_BONUS = 0.5;
-/** Share of the question an entry must cover to count as an answer. */
-const CONFIDENT = 0.5;
+const WEAK_SHARE = 0.35;
+const PHRASE_BONUS = 0.2;
+/** Share of the question an entry must explain to be the answer… */
+const CONFIDENT = 0.62;
+/** …and how far ahead of the runner-up it must be. */
+const LEAD = 0.15;
+/** Worth asking "Did you mean…?" about. */
+const POSSIBLE = 0.4;
+/** Loosely related: offered only as "these might be related". */
+const RELATED = 0.35;
+/** Rarity weight above which a single word is specific enough to answer on its own. */
+const DISTINCTIVE = 2;
 
 export function searchHelp(index: HelpIndex, question: string): HelpSearchResult {
   const tokens = [...new Set(tokenize(question).map((t) => correct(t, index)))];
-  if (tokens.length === 0) return { best: null, related: [], suggestions: [] };
+  if (tokens.length === 0) return { kind: "none", suggestions: [] };
+
+  // Words we've never seen weigh as much as the rarest word we know.
+  const unknownWeight = Math.max(...index.weights.values(), 1);
+  const weightOf = (t: string) => index.weights.get(t) ?? unknownWeight;
+  const total = tokens.reduce((sum, t) => sum + weightOf(t), 0);
 
   const hits: HelpHit[] = [];
   for (const e of index.entries) {
-    let raw = 0;
+    if (tokens.some((t) => e.excludes.has(t))) continue;
+    let covered = 0;
     for (const t of tokens) {
-      if (e.strong.has(t)) raw += 1;
-      else if (e.weak.has(t)) raw += WEAK_WEIGHT;
+      if (e.strong.has(t)) covered += weightOf(t);
+      else if (e.weak.has(t)) covered += weightOf(t) * WEAK_SHARE;
     }
-    if (raw === 0) continue;
-    // Reward entries whose own phrase ("add patient") appears in the question.
-    const phraseHit = e.phrases.some((p) => p.length > 1 && p.every((t) => tokens.includes(t)));
-    const score = raw / tokens.length + (phraseHit ? PHRASE_BONUS : 0);
-    hits.push({ entry: e.entry, score });
+    if (covered === 0) continue;
+    // Reward entries whose own phrase ("practice hours") is in the question.
+    // A one-word question that is exactly one of its keywords counts too, if
+    // the word is distinctive ("reschedule", not "patient").
+    const phraseHit = e.phrases.some(
+      (p) =>
+        (p.length > 1 || (tokens.length === 1 && weightOf(tokens[0]) >= DISTINCTIVE)) &&
+        p.every((t) => tokens.includes(t)),
+    );
+    hits.push({ entry: e.entry, score: covered / total + (phraseHit ? PHRASE_BONUS : 0) });
   }
 
   // Ties go to guides: they can walk the practitioner through it.
   hits.sort((a, b) => b.score - a.score || (a.entry.kind === "guide" ? -1 : 1) - (b.entry.kind === "guide" ? -1 : 1));
 
-  const top = hits[0];
-  if (!top || top.score < CONFIDENT) {
-    return { best: null, related: [], suggestions: hits.slice(0, 3) };
+  const [top, second] = hits;
+  if (top && top.score >= CONFIDENT && (!second || top.score - second.score >= LEAD)) {
+    const related = hits.slice(1).filter((h) => h.score >= Math.max(0.6, top.score * 0.7)).slice(0, 2);
+    return { kind: "answer", best: top, related };
   }
-  const related = hits.slice(1).filter((h) => h.score >= Math.max(CONFIDENT, top.score * 0.75)).slice(0, 2);
-  return { best: top, related, suggestions: [] };
+  const possible = hits.filter((h) => h.score >= POSSIBLE).slice(0, 3);
+  if (possible.length > 0) return { kind: "unsure", options: possible };
+  return { kind: "none", suggestions: hits.filter((h) => h.score >= RELATED).slice(0, 3) };
 }
