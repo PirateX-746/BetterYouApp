@@ -1,0 +1,86 @@
+# Releases: one merged pull request into main = one GitHub Release.
+#
+# While a pull request into main is open, `version-check` makes sure it
+# carries a new version (scripts/bump-version.sh), so two deploys can never
+# share a version number. When it is merged, `release` tags the merge commit
+# vX.Y.Z and publishes a GitHub Release whose notes are the pull request's
+# description, followed by GitHub's list of changes since the last release.
+#
+# Railway deploys main on its own; this workflow only records what shipped.
+# See RELEASING.md.
+name: Release
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, edited, closed]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  version-check:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+      - name: Version is new and the same for both apps
+        run: |
+          fe=$(node -p "require('./frontend/package.json').version")
+          be=$(node -p "require('./backend/package.json').version")
+          if [ "$fe" != "$be" ]; then
+            echo "::error::frontend is $fe but backend is $be. Run scripts/bump-version.sh so they match."
+            exit 1
+          fi
+          if ! echo "$fe" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::Version $fe is not MAJOR.MINOR.PATCH."
+            exit 1
+          fi
+          if git rev-parse -q --verify "refs/tags/v$fe" >/dev/null; then
+            echo "::error::v$fe was already released. Bump it first: scripts/bump-version.sh patch|minor|major"
+            exit 1
+          fi
+          echo "This pull request will release v$fe." >> "$GITHUB_STEP_SUMMARY"
+
+  release:
+    if: github.event.action == 'closed' && github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          fetch-depth: 0
+          fetch-tags: true
+      - name: Tag and publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # Passed through env, never pasted into the script, so text in the
+          # pull request cannot run as shell.
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.merge_commit_sha }}
+        run: |
+          version=$(node -p "require('./frontend/package.json').version")
+          tag="v$version"
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+            echo "::warning::$tag already exists, so no new release was made. Bump the version for the next one."
+            exit 0
+          fi
+          {
+            if [ -n "$PR_BODY" ]; then printf '%s\n' "$PR_BODY"; else echo "Released from #$PR_NUMBER."; fi
+            echo
+          } > notes.md
+          gh release create "$tag" \
+            --target "$SHA" \
+            --title "$tag" \
+            --notes-file notes.md \
+            --generate-notes \
+            --latest
+          echo "Published $tag" >> "$GITHUB_STEP_SUMMARY"

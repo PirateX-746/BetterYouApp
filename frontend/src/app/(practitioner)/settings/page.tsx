@@ -9,6 +9,7 @@ import NotificationsTab from "@/components/containers/settings/NotificationsTab"
 import AppearanceTab from "@/components/containers/settings/AppearanceTab";
 import PracticeHoursTab from "@/components/containers/settings/PracticeHoursTab";
 import AppointmentTypesTab from "@/components/containers/settings/AppointmentTypesTab";
+import { APP_VERSION_LABEL } from "@/lib/appVersion";
 
 type Tab =
   | "profile"
@@ -43,6 +44,10 @@ export default function SettingsPage() {
           {TAB_COMPONENTS[activeTab]}
         </div>
       </div>
+
+      <p className="mt-4 text-center text-caption text-text-light" data-testid="app-version">
+        {APP_VERSION_LABEL}
+      </p>
     </Page>
   );
 }

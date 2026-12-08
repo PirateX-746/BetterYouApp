@@ -113,34 +113,39 @@ describe("proxy route guard", () => {
 
     it("serves each sign-in at the root of its address", () => {
       expect(new URL(rewrite(at("https://admin.example.com/"))!).pathname).toBe("/adminLogin");
-      expect(new URL(rewrite(at("https://practitioner.example.com/"))!).pathname).toBe("/practitionerLogin");
+      expect(new URL(rewrite(at("https://practice.example.com/"))!).pathname).toBe("/practitionerLogin");
     });
 
     it("sends someone signed in from the root to their dashboard", () => {
       expect(where(at("https://admin.example.com/", "admin_token=a"))).toBe("https://admin.example.com/dashboard");
-      expect(where(at("https://practitioner.example.com/", "token=t; role=practitioner"))).toBe(
-        "https://practitioner.example.com/dashboard",
+      expect(where(at("https://practice.example.com/", "token=t; role=practitioner"))).toBe(
+        "https://practice.example.com/dashboard",
       );
     });
 
     it("moves a page opened on the wrong address", () => {
-      expect(where(at("https://practitioner.example.com/adminLogin"))).toBe("https://admin.example.com/");
-      expect(where(at("https://practitioner.example.com/admin/practices?x=1"))).toBe(
+      expect(where(at("https://practice.example.com/adminLogin"))).toBe("https://admin.example.com/");
+      expect(where(at("https://practice.example.com/admin/practices?x=1"))).toBe(
         "https://admin.example.com/practices?x=1",
       );
-      expect(where(at("https://practitioner.example.com/practices"))).toBe("https://admin.example.com/practices");
-      expect(where(at("https://admin.example.com/practitionerLogin"))).toBe("https://practitioner.example.com/");
+      expect(where(at("https://practice.example.com/practices"))).toBe("https://admin.example.com/practices");
+      expect(where(at("https://admin.example.com/practitionerLogin"))).toBe("https://practice.example.com/");
       expect(where(at("https://admin.example.com/acceptInvite?token=abc"))).toBe(
-        "https://practitioner.example.com/acceptInvite?token=abc",
+        "https://practice.example.com/acceptInvite?token=abc",
       );
-      expect(where(at("https://admin.example.com/patients/1"))).toBe("https://practitioner.example.com/patients/1");
+      expect(where(at("https://admin.example.com/patients/1"))).toBe("https://practice.example.com/patients/1");
+    });
+
+    it("still recognises the old practitioner. address", () => {
+      expect(new URL(rewrite(at("https://practitioner.example.com/"))!).pathname).toBe("/practitionerLogin");
+      expect(where(at("https://practitioner.example.com/adminLogin"))).toBe("https://admin.example.com/");
     });
 
     it("keeps each sign-in at its clean root address", () => {
-      expect(where(at("https://practitioner.example.com/practitionerLogin"))).toBe("https://practitioner.example.com/");
+      expect(where(at("https://practice.example.com/practitionerLogin"))).toBe("https://practice.example.com/");
       expect(where(at("https://admin.example.com/adminLogin"))).toBe("https://admin.example.com/");
       // The root itself serves the form, so there is no loop.
-      expect(where(at("https://practitioner.example.com/"))).toBeNull();
+      expect(where(at("https://practice.example.com/"))).toBeNull();
       expect(where(at("https://admin.example.com/"))).toBeNull();
       // Other hosts keep the paths.
       expect(where(at("https://app.example.com/practitionerLogin"))).toBeNull();
@@ -163,8 +168,8 @@ describe("proxy route guard", () => {
     });
 
     it("renames /appointmentsPractitioner to /appointments", () => {
-      expect(where(at("https://practitioner.example.com/appointmentsPractitioner?open=1"))).toBe(
-        "https://practitioner.example.com/appointments?open=1",
+      expect(where(at("https://practice.example.com/appointmentsPractitioner?open=1"))).toBe(
+        "https://practice.example.com/appointments?open=1",
       );
     });
 

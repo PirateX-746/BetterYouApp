@@ -12,10 +12,13 @@ ARG NEXT_PUBLIC_SOCKET_URL=
 ARG NEXT_PUBLIC_PASSWORD_ENCRYPTION_KEY=
 # Server-side /api rewrite target, used only if a request reaches Next.
 ARG BACKEND_URL=http://backend:3002
+# Railway provides the deployed commit; shown next to the version in Settings.
+ARG RAILWAY_GIT_COMMIT_SHA=
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL \
     NEXT_PUBLIC_SOCKET_URL=$NEXT_PUBLIC_SOCKET_URL \
     NEXT_PUBLIC_PASSWORD_ENCRYPTION_KEY=$NEXT_PUBLIC_PASSWORD_ENCRYPTION_KEY \
     BACKEND_URL=$BACKEND_URL \
+    RAILWAY_GIT_COMMIT_SHA=$RAILWAY_GIT_COMMIT_SHA \
     NEXT_TELEMETRY_DISABLED=1
 COPY package.json package-lock.json ./
 RUN npm ci
