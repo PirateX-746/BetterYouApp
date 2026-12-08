@@ -42,10 +42,23 @@
   font-family: var(--font-family) !important;
 }
 
-/* Toolbar Spacing */
+/* Toolbar Spacing. When the row is too narrow (iPad portrait, sidebar
+   open) whole groups wrap to a second line — never the text inside them. */
 .fc .fc-toolbar {
   gap: 12px !important;
   padding: 0 0 12px !important;
+  flex-wrap: wrap !important;
+}
+.fc .fc-toolbar-chunk {
+  display: flex !important;
+  align-items: center !important;
+  flex-wrap: nowrap !important;
+}
+.fc .fc-toolbar-chunk .fc-button {
+  white-space: nowrap !important;
+}
+.fc-toolbar-title {
+  white-space: nowrap !important;
 }
 .fc .fc-toolbar.fc-header-toolbar {
   margin-bottom: 0 !important;
@@ -446,6 +459,9 @@
   .fc .fc-toolbar-chunk {
     display: flex !important;
     justify-content: center !important;
+    /* Phones: the buttons group may wrap; their labels still don't. */
+    flex-wrap: wrap !important;
+    gap: 8px !important;
   }
 }
 

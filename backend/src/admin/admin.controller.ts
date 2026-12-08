@@ -25,6 +25,7 @@ import {
   UpdateAdminProfileDto,
   UpdatePracticeDto,
 } from './dto/create-practice.dto';
+import { SkipAudit } from '../audit/skip-audit.decorator';
 
 /**
  * Platform console API.
@@ -35,6 +36,8 @@ import {
  * anything the client sends.
  */
 @Roles(Role.SUPER_ADMIN)
+// AdminService records its own, more specific entries.
+@SkipAudit()
 @Controller('admin')
 export class AdminController {
   constructor(
@@ -53,6 +56,7 @@ export class AdminController {
     return this.admin.getOwnProfile(req.user);
   }
 
+  @SkipAudit(false)
   @Patch('me')
   updateMe(@Req() req: AuthedRequest, @Body() dto: UpdateAdminProfileDto) {
     return this.admin.updateOwnProfile(req.user, dto);

@@ -32,6 +32,7 @@ import {
   PlatformAdminDocument,
 } from '../platform-admins/schemas/platform-admin.schema';
 import { Role, PRACTICE_MEMBER_ROLES } from '../common/role.enum';
+import { AuditService } from '../audit/audit.service';
 
 type UserDocument = (Patient | Practitioner) &
   Document & {
@@ -70,6 +71,8 @@ export class AuthService {
     private readonly jwtService: JwtService,
 
     private readonly email: EmailService,
+
+    private readonly audit: AuditService,
   ) {}
 
   private getModelForRole(role: Role): Model<any> {
@@ -211,6 +214,18 @@ export class AuthService {
 
     this.logger.log(`User ${String(user._id)} logged in as ${user.role}`);
 
+    const loginPracticeId = (user as unknown as { practiceId?: unknown })
+      .practiceId;
+    void this.audit.record({
+      practiceId: loginPracticeId ? String(loginPracticeId as string) : null,
+      actorId: user._id.toString(),
+      actorRole: user.role as Role,
+      action: 'auth.login',
+      entityType: actualRole === Role.PATIENT ? 'Patient' : 'Practitioner',
+      entityId: user._id.toString(),
+      metadata: usedResetPassword ? { usedResetPassword: true } : {},
+    });
+
     return {
       access_token: accessToken,
       id: user._id.toString(),
@@ -303,6 +318,15 @@ export class AuthService {
     });
 
     this.logger.log(`Platform admin ${admin._id.toString()} signed in`);
+
+    void this.audit.record({
+      practiceId: null,
+      actorId: admin._id.toString(),
+      actorRole: Role.SUPER_ADMIN,
+      action: 'auth.platform_login',
+      entityType: 'PlatformAdmin',
+      entityId: admin._id.toString(),
+    });
 
     return {
       access_token: accessToken,

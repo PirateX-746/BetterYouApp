@@ -1,0 +1,68 @@
+# Maintenance window before every production deploy.
+#
+# On a push to main this tells everyone signed in to the live app that a new
+# version goes live in ~15 minutes (pop-up + banner, see MaintenanceNotice),
+# then waits out those 15 minutes and succeeds.
+#
+# Railway must have "Wait for CI" turned on for the backend, frontend and
+# gateway services (Service → Settings → Source). Railway then holds the
+# deploy until this check — and CI — have passed, so the app restarts only
+# after people have had time to save. The notice expires on its own.
+#
+# Needs (repo Settings → Secrets and variables → Actions):
+#   secret   DEPLOY_NOTICE_TOKEN  — same value as the backend's Railway variable
+#   variable PROD_URL             — e.g. https://practice.betteryouclinic.co
+#   variable DEPLOY_LEAD_MINUTES  — optional, default 15
+# Without the secret/URL it skips the announcement and the wait.
+#
+# Urgent fix? Put "[skip maintenance]" in the commit message to deploy
+# without the wait (no notice is shown; the "updating" screen still covers
+# the restart itself).
+name: Deploy notice
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-notice
+  cancel-in-progress: true
+
+jobs:
+  maintenance-window:
+    if: ${{ !contains(github.event.head_commit.message, '[skip maintenance]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    env:
+      PROD_URL: ${{ vars.PROD_URL }}
+      LEAD: ${{ vars.DEPLOY_LEAD_MINUTES || '15' }}
+      TOKEN: ${{ secrets.DEPLOY_NOTICE_TOKEN }}
+    steps:
+      - name: Announce the update to signed-in users
+        id: announce
+        run: |
+          if [ -z "$TOKEN" ] || [ -z "$PROD_URL" ]; then
+            echo "DEPLOY_NOTICE_TOKEN or PROD_URL not set — skipping the maintenance window."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          status=$(curl -sS -o response.json -w '%{http_code}' \
+            -X POST "$PROD_URL/api/maintenance/deploy-notice" \
+            -H 'Content-Type: application/json' \
+            -H "x-deploy-token: $TOKEN" \
+            -d "{\"leadMinutes\": $LEAD, \"windowMinutes\": 15}")
+          echo "HTTP $status"
+          if [ "$status" != "200" ]; then
+            # Don't block the release over a notice; say so loudly instead.
+            echo "::warning::Couldn't post the maintenance notice (HTTP $status). Deploying without a warning."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "Notice posted: live in $LEAD minutes."
+
+      - name: Give everyone time to save their work
+        if: steps.announce.outputs.skip != 'true'
+        run: |
+          echo "Waiting $LEAD minutes before letting Railway deploy…"
+          sleep $(( LEAD * 60 ))

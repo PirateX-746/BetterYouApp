@@ -54,6 +54,15 @@ export default function CameraPreview({ onCapture, onUploadInstead, disabled, ca
     // Live document outline (normalized corners) and whether it's held steady.
     const [outline, setOutline] = useState<Quad | null>(null);
     const [locked, setLocked] = useState(false);
+    // The video's pixel size, for the outline's viewBox. Kept in state (set
+    // from the element's events) because refs mustn't be read while rendering.
+    const [videoSize, setVideoSize] = useState<{ w: number; h: number } | null>(null);
+    const syncVideoSize = (v: HTMLVideoElement) =>
+        setVideoSize((prev) =>
+            v.videoWidth && (prev?.w !== v.videoWidth || prev?.h !== v.videoHeight)
+                ? { w: v.videoWidth, h: v.videoHeight }
+                : prev,
+        );
     const lockedQuadRef = useRef<Quad | null>(null);
 
     useEffect(() => {
@@ -325,6 +334,8 @@ export default function CameraPreview({ onCapture, onUploadInstead, disabled, ca
             <div className="relative flex-1 min-h-0 bg-black rounded-xl overflow-hidden">
                 <video
                     ref={videoRef}
+                    onLoadedMetadata={(e) => syncVideoSize(e.currentTarget)}
+                    onResize={(e) => syncVideoSize(e.currentTarget)}
                     className="absolute inset-0 w-full h-full object-contain"
                     playsInline
                     muted
@@ -337,12 +348,12 @@ export default function CameraPreview({ onCapture, onUploadInstead, disabled, ca
                 )}
                 {/* Detected page outline. viewBox = video pixels + "meet" matches
                     the video's object-contain letterboxing exactly. */}
-                {status === "live" && outline && videoRef.current?.videoWidth ? (
+                {status === "live" && outline && videoSize ? (
                     <DocumentOutline
                         quad={outline}
                         locked={locked}
-                        width={videoRef.current.videoWidth}
-                        height={videoRef.current.videoHeight}
+                        width={videoSize.w}
+                        height={videoSize.h}
                     />
                 ) : null}
                 {status === "live" && (

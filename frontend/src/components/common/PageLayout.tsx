@@ -25,7 +25,8 @@ import { ArrowLeft } from "lucide-react";
  * 3rem from md), and the 4rem mobile bottom nav below lg.
  */
 const FILL =
-  "flex flex-col h-[calc(100dvh-9.5rem)] md:h-[calc(100dvh-10.5rem)] lg:h-[calc(100dvh-6.5rem)] min-h-[480px]";
+  // --notice-h: height of the maintenance banner when shown (MaintenanceNotice).
+  "flex flex-col h-[calc(100dvh-9.5rem-var(--notice-h,0px))] md:h-[calc(100dvh-10.5rem-var(--notice-h,0px))] lg:h-[calc(100dvh-6.5rem-var(--notice-h,0px))] min-h-[480px]";
 
 export function Page({
   children,

@@ -11,6 +11,7 @@ import { SupportLiveToaster } from "@/components/containers/support/SupportLiveT
 import { SupportBell } from "@/components/containers/support/SupportInbox";
 import { SupportInboxProvider } from "@/contexts/SupportInboxContext";
 import { useConsolePathname } from "@/lib/portal";
+import ServerUpdatingOverlay from "@/components/common/ServerUpdatingOverlay";
 import { PractitionerBreadcrumbProvider, usePractitionerBreadcrumb } from "@/contexts/PractitionerBreadcrumbContext";
 
 /** Console sections, for the topbar title. Matches SuperAdminSidebar's nav. */
@@ -39,6 +40,7 @@ export default function SuperAdminLayout({ children }: { children: ReactNode }) 
     <SupportInboxProvider side="support">
       <PractitionerBreadcrumbProvider>
         <ConsoleShell>{children}</ConsoleShell>
+        <ServerUpdatingOverlay />
       </PractitionerBreadcrumbProvider>
     </SupportInboxProvider>
   );

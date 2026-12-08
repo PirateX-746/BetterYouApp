@@ -43,7 +43,7 @@ const patientColumns: DataTableColumn<PatientView>[] = [
   {
     key: "patient",
     header: "Patient",
-    width: "28%",
+    width: "21%",
     sortValue: (p) => p.displayName,
     render: (p) => (
       <div className="flex items-center gap-3 min-w-0">
@@ -52,7 +52,6 @@ const patientColumns: DataTableColumn<PatientView>[] = [
           <p className="text-sm font-medium text-text-primary truncate group-hover:text-primary transition-colors">
             {p.displayName}
           </p>
-          <p className="text-xs text-text-secondary truncate">{p.email ?? "—"}</p>
         </div>
       </div>
     ),
@@ -60,7 +59,7 @@ const patientColumns: DataTableColumn<PatientView>[] = [
   {
     key: "age",
     header: "Age",
-    width: "9%",
+    width: "8%",
     // Age ascending = date of birth descending.
     sortValue: (p) => (p.dateOfBirth ? -new Date(p.dateOfBirth).getTime() : null),
     className: "text-sm text-text-secondary whitespace-nowrap",
@@ -81,23 +80,31 @@ const patientColumns: DataTableColumn<PatientView>[] = [
   {
     key: "phone",
     header: "Phone",
-    width: "13%",
-    className: "text-sm text-text-secondary whitespace-nowrap",
-    render: (p) => formatPhone(p.phoneNo) || "—",
+    width: "19%",
+    className: "text-sm text-text-secondary whitespace-nowrap tabular-nums",
+    render: (p) => (
+      <span className="block truncate" title={formatPhone(p.phoneNo) || undefined}>
+        {formatPhone(p.phoneNo) || "—"}
+      </span>
+    ),
   },
   {
     key: "healthCondition",
     header: "Health condition",
-    width: "16%",
+    width: "15%",
     sortValue: (p) => p.healthCondition,
-    className: "text-sm text-text-secondary truncate max-w-[220px]",
+    className: "text-sm text-text-secondary",
     render: (p) =>
-      p.healthCondition || <span className="text-text-disabled">—</span>,
+      p.healthCondition ? (
+        <span className="block truncate" title={p.healthCondition}>{p.healthCondition}</span>
+      ) : (
+        <span className="text-text-disabled">—</span>
+      ),
   },
   {
     key: "lastVisit",
     header: "Last visit",
-    width: "12%",
+    width: "14%",
     sortValue: (p) => (p.lastVisit ? new Date(p.lastVisit) : null),
     firstSortDirection: "desc",
     className: "text-sm text-text-secondary whitespace-nowrap",
@@ -113,9 +120,9 @@ const patientColumns: DataTableColumn<PatientView>[] = [
   {
     key: "chevron",
     header: "",
-    // Fixed, not a percentage: the cell's px-5 padding alone is 40px, so a
-    // percentage width squeezed the icon against the card's right edge.
-    width: "60px",
+    // Fixed, not a percentage: a percentage width squeezed the icon
+    // against the card's right edge.
+    width: "44px",
     align: "right",
     render: () => (
       <ChevronRight
@@ -296,7 +303,8 @@ export default function PatientsPage() {
       ) : (
         <>
           {/* ── Mobile / tablet cards (below the sidebar breakpoint) ── */}
-          <div data-help="patients-table" className="flex flex-col gap-2 lg:hidden flex-1 min-h-0 overflow-y-auto">
+          {/* Two columns from tablet width (iPad portrait), one on phones. */}
+          <div data-help="patients-table" className="grid grid-cols-1 md:grid-cols-2 gap-2 md:gap-3 content-start lg:hidden flex-1 min-h-0 overflow-y-auto">
             {filtered.map((p) => (
               <button
                 key={p._id}
@@ -312,9 +320,11 @@ export default function PatientsPage() {
                     {calculateAge(p.dateOfBirth)}
                     {p.gender ? ` · ${p.gender}` : ""}
                   </p>
-                  <p className="text-xs text-text-disabled truncate mt-0.5">
-                    {p.email ?? "—"}
-                  </p>
+                  {p.phoneNo && (
+                    <p className="text-xs text-text-secondary truncate mt-0.5 tabular-nums">
+                      {formatPhone(p.phoneNo)}
+                    </p>
+                  )}
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <StatusBadge active={p.isActive} />
@@ -332,6 +342,7 @@ export default function PatientsPage() {
             fill
             className="hidden lg:flex"
             helpId="patients-table"
+            minWidth="880px"
             columns={patientColumns}
             data={filtered}
             getRowId={(p) => p._id}

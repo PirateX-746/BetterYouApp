@@ -28,7 +28,10 @@ import {
   authCookieOptions,
   isAdminPortalRequest,
 } from './auth.cookies';
+import { SkipAudit } from '../audit/skip-audit.decorator';
 
+// Sign-ins are recorded by AuthService; the rest is session plumbing.
+@SkipAudit()
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}

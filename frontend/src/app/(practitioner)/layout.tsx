@@ -14,6 +14,8 @@ import { PractitionerBreadcrumbProvider } from "@/contexts/PractitionerBreadcrum
 import { SupportInboxProvider } from "@/contexts/SupportInboxContext";
 import { SupportLiveToaster } from "@/components/containers/support/SupportLiveToaster";
 import HelpAssistant from "@/components/containers/help/HelpAssistant";
+import MaintenanceNotice from "@/components/common/MaintenanceNotice";
+import ServerUpdatingOverlay from "@/components/common/ServerUpdatingOverlay";
 import { useLogout } from "@/hooks/useLogout";
 import { Lock } from "lucide-react";
 import { BrandLogo } from "@/components/common/BrandLogo";
@@ -204,6 +206,8 @@ function PractitionerLayoutInner({ children }: { children: ReactNode }) {
         <PractitionerTopbar onToggle={() => setOpen((o) => !o)} />
 
         <main className={mainClass}>
+          {/* Planned-maintenance pop-up, then a banner at the top of the page. */}
+          {!isLocked && <MaintenanceNotice />}
           {isMessages ? (
             children
           ) : (
@@ -216,6 +220,9 @@ function PractitionerLayoutInner({ children }: { children: ReactNode }) {
       {!isLocked && <HelpAssistant />}
 
       {isLocked && <LockOverlay />}
+
+      {/* The "updating" screen while the server is down mid-deploy. */}
+      <ServerUpdatingOverlay />
     </>
   );
 }

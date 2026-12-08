@@ -234,7 +234,7 @@ export default function AddAppointmentDialog({
 
   const busy = markingComplete || markingNoShow || cancelling;
   // Outcome actions only make sense once the session's start time has passed.
-  const hasStarted = !!event && new Date(event.start).getTime() <= Date.now();
+  const hasStarted = !!event && new Date(event.start).getTime() <= openedAt;
 
   const handleDelete = () => {
     if (!event) return;

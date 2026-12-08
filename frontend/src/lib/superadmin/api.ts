@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ADMIN_STORAGE } from "@/lib/portal";
 import { api } from "@/lib/api";
 
@@ -150,6 +150,29 @@ export async function fetchAuditLogs(limit = 100): Promise<AuditEntry[]> {
   const { data } = await api.get<AuditEntry[]>("/admin/audit-logs", {
     params: { limit },
   });
+  return data;
+}
+
+export interface MaintenanceNoticeState {
+  active: boolean;
+  message: string;
+  startsAt: string | null;
+  endsAt: string | null;
+  updatedAt: string | null;
+}
+
+export async function fetchMaintenance(): Promise<MaintenanceNoticeState> {
+  const { data } = await api.get<MaintenanceNoticeState>("/admin/maintenance");
+  return data;
+}
+
+export async function saveMaintenance(input: {
+  active: boolean;
+  message: string;
+  startsAt: string | null;
+  endsAt: string | null;
+}): Promise<MaintenanceNoticeState> {
+  const { data } = await api.put<MaintenanceNoticeState>("/admin/maintenance", input);
   return data;
 }
 
@@ -424,6 +447,15 @@ export interface AsyncState<T> {
   loading: boolean;
   error: string | null;
   reload: () => void;
+  /**
+   * Re-fetch in the background: keeps the current data on screen (no
+   * loading state) and keeps it if the fetch fails. For polling.
+   */
+  refresh: () => void;
+  /** True while a background refresh is in flight. */
+  refreshing: boolean;
+  /** When data last arrived successfully. */
+  updatedAt: Date | null;
 }
 
 /** Minimal fetch-on-mount hook so each page doesn't re-implement it. */
@@ -433,23 +465,44 @@ export function useAsync<T>(
 ): AsyncState<T> {
   const [data, setData] = useState<T | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [nonce, setNonce] = useState(0);
+  const silentRef = useRef(false);
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const run = useCallback(fn, deps);
+  // Callers pass plain values (ids, filter strings) as deps; a JSON key lets
+  // the effect re-run when they change without a non-literal deps array.
+  const depsKey = JSON.stringify(deps);
+  // Always call the caller's latest fn. Declared before the fetch effect so
+  // it is updated first on every commit.
+  const fnRef = useRef(fn);
+  useEffect(() => {
+    fnRef.current = fn;
+  });
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
-    setError(null);
+    const silent = silentRef.current;
+    silentRef.current = false;
+    if (silent) {
+      setRefreshing(true);
+    } else {
+      setLoading(true);
+      setRefreshing(false);
+      setError(null);
+    }
 
-    run()
+    fnRef.current()
       .then((res) => {
-        if (!cancelled) setData(res);
+        if (cancelled) return;
+        setData(res);
+        setUpdatedAt(new Date());
+        if (silent) setError(null);
       })
       .catch((err: unknown) => {
-        if (cancelled) return;
+        // A failed background refresh keeps what's already on screen.
+        if (cancelled || silent) return;
         const e = err as { response?: { data?: { message?: string } } };
         setError(
           e?.response?.data?.message ??
@@ -458,15 +511,23 @@ export function useAsync<T>(
         );
       })
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (cancelled) return;
+        if (silent) setRefreshing(false);
+        else setLoading(false);
       });
 
     return () => {
       cancelled = true;
     };
-  }, [run, nonce]);
+  }, [depsKey, nonce]);
 
-  return { data, loading, error, reload: () => setNonce((n) => n + 1) };
+  const reload = useCallback(() => setNonce((n) => n + 1), []);
+  const refresh = useCallback(() => {
+    silentRef.current = true;
+    setNonce((n) => n + 1);
+  }, []);
+
+  return { data, loading, error, reload, refresh, refreshing, updatedAt };
 }
 
 /* --------------------------- formatting ---------------------------- */

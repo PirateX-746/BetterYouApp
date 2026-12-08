@@ -3,7 +3,9 @@ import { SkipThrottle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import { SseService } from './sse.service';
 import type { AuthUser } from '../common/auth-user';
+import { SkipAudit } from '../audit/skip-audit.decorator';
 
+@SkipAudit()
 @Controller('sse')
 export class SseController {
   constructor(private readonly sseService: SseService) {}

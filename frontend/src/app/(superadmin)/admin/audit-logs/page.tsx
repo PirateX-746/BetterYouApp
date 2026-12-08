@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Search, ScrollText, ShieldCheck } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { RefreshCw, Search, ScrollText, ShieldCheck } from "lucide-react";
 import {
   PageHeader,
   StatusPill,
@@ -23,7 +23,29 @@ function toneForActor(role: string) {
 }
 
 export default function AuditLogsPage() {
-  const { data, loading, error, reload } = useAsync(() => fetchAuditLogs(200), []);
+  const { data, loading, error, reload, refresh, refreshing, updatedAt: lastUpdated } = useAsync(
+    () => fetchAuditLogs(200),
+    [],
+  );
+  // Keep the log live: poll while the tab is visible, and catch up straight
+  // away when the user comes back to it.
+  useEffect(() => {
+    const POLL_MS = 30_000;
+    const tick = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    const id = window.setInterval(tick, POLL_MS);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onVisible);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onVisible);
+    };
+  }, [refresh]);
 
   const [query, setQuery] = useState("");
   const [actorRole, setActorRole] = useState<ActorFilter>("ALL");
@@ -48,7 +70,24 @@ export default function AuditLogsPage() {
       <PageHeader
         title="Audit logs"
         subtitle={
-          loading ? "Loading…" : `${filtered.length} of ${rows.length} actions`
+          loading
+            ? "Loading…"
+            : `${filtered.length} of ${rows.length} actions${
+                lastUpdated
+                  ? ` · updated ${lastUpdated.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", second: "2-digit" })}`
+                  : ""
+              }`
+        }
+        actions={
+          <button
+            type="button"
+            onClick={refresh}
+            disabled={loading || refreshing}
+            className="inline-flex items-center gap-2 h-9 px-3.5 rounded-lg border border-border bg-bg-card text-sm font-medium text-text-secondary hover:bg-bg-hover hover:text-text-primary transition disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <RefreshCw size={14} aria-hidden className={refreshing ? "animate-spin" : ""} />
+            {refreshing ? "Refreshing…" : "Refresh"}
+          </button>
         }
       />
 

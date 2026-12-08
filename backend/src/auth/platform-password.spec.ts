@@ -42,6 +42,7 @@ async function setup(admin: Record<string, unknown> | null) {
     platformAdminModel as never,
     jwt as never,
     email as never,
+    { record: jest.fn(() => Promise.resolve()) } as never,
   );
   return { service, platformAdminModel, email, updates };
 }
@@ -86,7 +87,10 @@ describe('platform admin password recovery', () => {
     };
     const { service, updates } = await setup(admin);
 
-    const res = await service.platformLogin({ email: 'a@x.com', password: 'TEMP-pass-1' });
+    const res = await service.platformLogin({
+      email: 'a@x.com',
+      password: 'TEMP-pass-1',
+    });
 
     expect(res.mustChangePassword).toBe(true);
     expect(updates[0]).toMatchObject({
@@ -121,7 +125,10 @@ describe('platform admin password recovery', () => {
     };
     const { service, updates } = await setup(admin);
 
-    const res = await service.platformLogin({ email: 'a@x.com', password: 'old-password-123' });
+    const res = await service.platformLogin({
+      email: 'a@x.com',
+      password: 'old-password-123',
+    });
 
     expect(res.mustChangePassword).toBe(false);
     expect(updates[0]).toMatchObject({
@@ -155,6 +162,8 @@ describe('platform admin password recovery', () => {
     });
 
     expect(admin.save).toHaveBeenCalled();
-    expect(await bcrypt.compare('Brand-New@Pass2026', admin.password)).toBe(true);
+    expect(await bcrypt.compare('Brand-New@Pass2026', admin.password)).toBe(
+      true,
+    );
   });
 });
