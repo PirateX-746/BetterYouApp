@@ -25,6 +25,7 @@ import { UPLOAD_LIMITS } from './document-file';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CLINICAL_ROLES } from '../common/role.enum';
 import type { AuthedRequest } from '../common/auth-user';
+import { SkipAudit } from '../audit/skip-audit.decorator';
 
 // Clinical data — practitioner-only. Authentication itself is enforced
 // globally by JwtAuthGuard (see AppModule).
@@ -60,6 +61,7 @@ export class DocumentsController {
    * Memory storage: nothing is written to the server's disk, and multer
    * aborts as soon as the size limit is crossed.
    */
+  @SkipAudit() // DocumentsService records document.upload
   @Post('patient/:patientId/upload')
   @UseInterceptors(
     FileInterceptor('file', {

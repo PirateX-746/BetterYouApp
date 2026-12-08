@@ -1,5 +1,7 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { AuditInterceptor } from './audit/audit.interceptor';
+import { MaintenanceModule } from './maintenance/maintenance.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
@@ -72,6 +74,8 @@ import { EmailModule } from './email/email.module';
     SubscriptionsModule,
     InvitationsModule,
     AdminModule,
+    // Planned-maintenance notice shown in the practice portal.
+    MaintenanceModule,
 
     AuthModule,
     PatientsModule,
@@ -107,6 +111,9 @@ import { EmailModule } from './email/email.module';
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: TenantGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
+    // Records every successful write by a signed-in user in the audit log
+    // (action + entity id only). Runs after the guards, so request.user is set.
+    { provide: APP_INTERCEPTOR, useClass: AuditInterceptor },
   ],
 })
 export class AppModule implements NestModule {

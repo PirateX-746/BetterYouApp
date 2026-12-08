@@ -50,6 +50,12 @@ interface DataTableProps<T> {
   defaultSort?: SortState;
   /** Rows per page (client-side). Default 25; pass 0 to show every row. */
   pageSize?: number;
+  /**
+   * The narrowest the table may get before it scrolls sideways instead of
+   * squeezing columns (e.g. on an iPad in portrait, next to the sidebar).
+   * Default 720px.
+   */
+  minWidth?: string;
 }
 
 const alignClass: Record<NonNullable<DataTableColumn<unknown>["align"]>, string> = {
@@ -97,6 +103,7 @@ export function DataTable<T>({
   fill = false,
   defaultSort,
   pageSize = 25,
+  minWidth = "720px",
 }: DataTableProps<T>) {
   const [sort, setSort] = useState<SortState | null>(defaultSort ?? null);
   const sortColumn = sort ? columns.find((c) => c.key === sort.key && c.sortValue) : undefined;
@@ -170,7 +177,7 @@ export function DataTable<T>({
     >
       {/* Header — its own scroll container, no vertical overflow, ever. */}
       <div ref={headerScrollRef} className="overflow-x-hidden shrink-0">
-        <table className="w-full table-fixed text-left border-separate border-spacing-0">
+        <table className="w-full table-fixed text-left border-separate border-spacing-0" style={{ minWidth }}>
           {colGroup}
           <thead>
             <tr>
@@ -181,7 +188,7 @@ export function DataTable<T>({
                   <th
                     key={col.key}
                     aria-sort={active ? (sort.direction === "asc" ? "ascending" : "descending") : undefined}
-                    className={`bg-bg-subtle px-5 py-3 text-footnote font-semibold text-text-secondary border-b border-border whitespace-nowrap ${
+                    className={`bg-bg-subtle px-3 xl:px-5 py-3 text-footnote font-semibold text-text-secondary border-b border-border whitespace-nowrap ${
                       col.align ? alignClass[col.align] : ""
                     }`}
                   >
@@ -220,7 +227,7 @@ export function DataTable<T>({
         className={`overflow-auto ${fill ? "flex-1 min-h-0" : ""}`}
         style={fill ? undefined : { maxHeight: maxBodyHeight }}
       >
-        <table className="w-full table-fixed text-left border-separate border-spacing-0">
+        <table className="w-full table-fixed text-left border-separate border-spacing-0" style={{ minWidth }}>
           {colGroup}
           {/*
             Row dividers live on each <td>, not on <tr>/<tbody> (a `divide-y`
@@ -253,7 +260,7 @@ export function DataTable<T>({
                   {columns.map((col) => (
                     <td
                       key={col.key}
-                      className={`px-5 py-3.5 align-middle border-b border-border-light ${col.align ? alignClass[col.align] : ""} ${col.className ?? ""}`}
+                      className={`px-3 xl:px-5 py-3.5 align-middle border-b border-border-light overflow-hidden text-ellipsis ${col.align ? alignClass[col.align] : ""} ${col.className ?? ""}`}
                     >
                       {col.render(row)}
                     </td>

@@ -27,6 +27,7 @@ import { Role } from '../common/role.enum';
 import type { AuthedRequest } from '../common/auth-user';
 import { AuditService } from '../audit/audit.service';
 import { PlatformAdmin } from '../platform-admins/schemas/platform-admin.schema';
+import { SkipAudit } from '../audit/skip-audit.decorator';
 
 /** The platform team's side of Help & Support: every ticket, plus FAQ management. */
 @Roles(Role.SUPER_ADMIN)
@@ -75,6 +76,7 @@ export class SupportAdminController {
     );
   }
 
+  @SkipAudit() // records support.ticket.update itself
   @Patch('tickets/:id')
   async update(
     @Param('id') id: string,

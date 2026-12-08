@@ -2,6 +2,7 @@ import axios from "axios";
 import { clearSessionStorage } from "./session";
 import { PORTAL_HEADER, clearAdminSessionStorage, isAdminPortal } from "./portal";
 import { encryptObjectPasswords } from "./passwordTransport";
+import { signalApiUnreachable } from "./maintenance";
 
 export const api = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL,
@@ -152,6 +153,14 @@ function humaniseError(error: unknown): void {
 api.interceptors.response.use(
   (response) => response,
   (error) => {
+    // Server unreachable (e.g. mid-deploy): let ServerUpdatingOverlay check
+    // and, if it really is down, show the "updating" screen. Any 5xx counts —
+    // the Next.js /api proxy answers 500 when the backend is gone — because
+    // the overlay only appears once the health check fails too.
+    const status = error.response?.status as number | undefined;
+    if (!axios.isCancel(error) && (!error.response || (status ?? 0) >= 500)) {
+      signalApiUnreachable();
+    }
     humaniseError(error);
     if (error.response?.status === 401 && typeof window !== "undefined") {
       const path = window.location.pathname;

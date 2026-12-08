@@ -16,7 +16,9 @@ import {
   type AuthedRequest,
   type AuthUser,
 } from '../common/auth-user';
+import { SkipAudit } from '../audit/skip-audit.decorator';
 
+@SkipAudit() // messages are conversation, not consequential actions
 @Controller('chat')
 export class ChatController {
   constructor(

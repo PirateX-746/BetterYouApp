@@ -11,6 +11,7 @@ import {
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CLINICAL_ROLES } from '../common/role.enum';
 import type { AuthedRequest } from '../common/auth-user';
+import { SkipAudit } from '../audit/skip-audit.decorator';
 
 class RevisionDto {
   @IsInt()
@@ -62,6 +63,7 @@ export class SessionAssessmentsController {
   }
 
   /** Open (or create the draft for) an appointment's assessment. Idempotent. */
+  @SkipAudit() // service records session_assessment.create
   @Post('open')
   open(@Body() dto: OpenAssessmentDto, @Req() req: AuthedRequest) {
     return this.service.open(dto.appointmentId, req.user);
@@ -73,6 +75,7 @@ export class SessionAssessmentsController {
   }
 
   /** Autosave / save draft. 409 if `revision` is stale. */
+  @SkipAudit() // editor autosave (every ~1s while typing); submit is audited
   @Patch(':id')
   save(
     @Param('id') id: string,
@@ -91,6 +94,7 @@ export class SessionAssessmentsController {
     return this.service.generateSummary(id, dto.revision, req.user);
   }
 
+  @SkipAudit() // a preview changes nothing
   @Post(':id/summary/preview')
   previewSummary(
     @Param('id') id: string,
@@ -100,6 +104,7 @@ export class SessionAssessmentsController {
     return this.service.previewSummary(id, dto, req.user);
   }
 
+  @SkipAudit() // service records session_assessment.submit
   @Post(':id/submit')
   submit(
     @Param('id') id: string,
@@ -109,6 +114,7 @@ export class SessionAssessmentsController {
     return this.service.submit(id, dto, req.user);
   }
 
+  @SkipAudit() // service records session_assessment.amend
   @Post(':id/amend')
   amend(
     @Param('id') id: string,

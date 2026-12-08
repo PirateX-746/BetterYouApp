@@ -12,7 +12,7 @@ import type {
   EventContentArg,
   EventDropArg,
 } from "@fullcalendar/core";
-import type { EventResizeDoneArg } from "@fullcalendar/interaction";
+import type { DateClickArg, EventResizeDoneArg } from "@fullcalendar/interaction";
 import { CheckCircle2, Loader2 } from "lucide-react";
 import { acquireSocket, releaseSocket } from "@/lib/useAppSocket";
 import { toast } from "sonner";
@@ -72,6 +72,23 @@ function withinPracticeHours(start: Date, end: Date, hours: PracticeHours): bool
   return startMin >= openMin && endMin <= closeMin;
 }
 
+/** "17:00" → "5:00 PM" */
+function fmt12(hhmm: string): string {
+  const [hStr, mStr = "00"] = hhmm.split(":");
+  const h = parseInt(hStr, 10);
+  return `${h % 12 || 12}:${mStr} ${h >= 12 ? "PM" : "AM"}`;
+}
+
+/** Why a start time can't be booked under the practice hours, or null if it can. */
+function closedReason(start: Date, end: Date, hours: PracticeHours): string | null {
+  if (withinPracticeHours(start, end, hours)) return null;
+  const key = DAY_KEYS[start.getDay()];
+  const s = hours[key] ?? DEFAULT_HOURS[key];
+  const day = key.charAt(0).toUpperCase() + key.slice(1);
+  if (!s.isOpen) return `The practice is closed on ${day}`;
+  return `Outside practice hours — ${day} ${fmt12(s.openTime)} to ${fmt12(s.closeTime)}`;
+}
+
 /* ─── FullCalendar derived props ─── */
 
 /** Build the businessHours array FullCalendar understands */
@@ -101,6 +118,45 @@ function latestClose(hours: PracticeHours): string {
   if (!times.length) return "18:00:00";
   const max = times.reduce((a, b) => (a > b ? a : b));
   return `${max}:00`;
+}
+
+/** "HH:MM:SS" for a number of minutes since midnight (clamped to 0–24h). */
+function minutesToTime(mins: number): string {
+  const m = Math.max(0, Math.min(24 * 60, mins));
+  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}:00`;
+}
+
+/**
+ * The calendar's visible hours: the practice's open hours, widened to the
+ * whole hour around any appointment that falls outside them. Without this,
+ * an appointment booked early/late (or before the hours were changed) is
+ * still on the books but drawn off-screen, so it looks like it vanished.
+ */
+function visibleRange(
+  events: { start: string; end: string }[],
+  openMin: string,
+  closeMax: string,
+): { min: string; max: string } {
+  const toMins = (t: string) => {
+    const [h, m] = t.split(":").map(Number);
+    return h * 60 + (m || 0);
+  };
+  let lo = toMins(openMin);
+  let hi = toMins(closeMax);
+  for (const e of events) {
+    const s = new Date(e.start);
+    const en = new Date(e.end || e.start);
+    if (Number.isNaN(s.getTime())) continue;
+    const startMins = s.getHours() * 60 + s.getMinutes();
+    // Ends on a later day (or at midnight) → run to the end of the day.
+    const endMins =
+      Number.isNaN(en.getTime()) || en.toDateString() !== s.toDateString()
+        ? 24 * 60
+        : en.getHours() * 60 + en.getMinutes();
+    lo = Math.min(lo, Math.floor(startMins / 60) * 60);
+    hi = Math.max(hi, Math.ceil(endMins / 60) * 60);
+  }
+  return { min: minutesToTime(lo), max: minutesToTime(hi) };
 }
 
 /* ─── Other constants ─── */
@@ -276,6 +332,10 @@ async function loadPracticeHours(practitionerId: string): Promise<PracticeHours 
 export default function AppointmentsClient() {
   const practitionerId = useLocalStorage("userId");
   const calendarRef = useRef<FullCalendar | null>(null);
+  const calendarBoxRef = useRef<HTMLDivElement | null>(null);
+  // Narrow calendar (iPad with the sidebar open): shorter toolbar labels so
+  // the toolbar stays on one row.
+  const [compactToolbar, setCompactToolbar] = useState(false);
 
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [blockedSlots, setBlockedSlots] = useState<BlockedSlot[]>([]);
@@ -432,10 +492,49 @@ export default function AppointmentsClient() {
     if (window.location.search) window.history.replaceState(null, "", window.location.pathname);
   }, [linkedId, linkedStart]);
 
+  // FullCalendar only re-measures on a *window* resize. Collapsing the
+  // sidebar (or rotating an iPad, or opening split view) changes the
+  // calendar's own width without one, leaving the day columns at their old
+  // size with an empty band beside them. Re-measure whenever the box resizes.
+  useEffect(() => {
+    const box = calendarBoxRef.current;
+    if (!box || typeof ResizeObserver === "undefined") return;
+    let frame = 0;
+    const ro = new ResizeObserver(([entry]) => {
+      setCompactToolbar(entry.contentRect.width < 1000);
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => calendarRef.current?.getApi().updateSize());
+    });
+    ro.observe(box);
+    return () => {
+      cancelAnimationFrame(frame);
+      ro.disconnect();
+    };
+  }, [loading]);
+
   /* ── Derived FullCalendar values ── */
   const businessHours = useMemo(() => toBusinessHours(practiceHours), [practiceHours]);
-  const slotMinTime   = useMemo(() => earliestOpen(practiceHours), [practiceHours]);
-  const slotMaxTime   = useMemo(() => latestClose(practiceHours), [practiceHours]);
+  // The dates the calendar is showing (set by FullCalendar's datesSet).
+  const [viewRange, setViewRange] = useState<{ start: number; end: number } | null>(null);
+  // Practice hours, widened only for live (not cancelled / no-show)
+  // appointments in the week on screen that fall outside them — one late
+  // booking elsewhere mustn't stretch every week out to midnight.
+  const { min: slotMinTime, max: slotMaxTime } = useMemo(
+    () =>
+      visibleRange(
+        viewRange
+          ? events.filter((e) => {
+              if (isFreedStatus(e.status)) return false;
+              const s = new Date(e.start).getTime();
+              const en = new Date(e.end || e.start).getTime();
+              return s < viewRange.end && en > viewRange.start;
+            })
+          : [],
+        earliestOpen(practiceHours),
+        latestClose(practiceHours),
+      ),
+    [events, viewRange, practiceHours],
+  );
 
   /* ── selectAllow ── */
   const selectAllow = useCallback(
@@ -486,6 +585,20 @@ export default function AppointmentsClient() {
     });
     setSelectedDate(start);
     setDialogOpen(true);
+  };
+
+  // A tap on a closed (grey) or past slot can't start a booking — say why
+  // instead of silently doing nothing.
+  const handleDateClick = (info: DateClickArg) => {
+    if (info.allDay) return;
+    const start = info.date;
+    const end = new Date(start.getTime() + 30 * 60_000);
+    if (start < new Date()) {
+      toast.error("That time has already passed", { id: "slot-unavailable" });
+      return;
+    }
+    const closed = closedReason(start, end, practiceHours);
+    if (closed) toast.error(closed, { id: "slot-unavailable" });
   };
 
   const handleSlotSelect = (info: { start: Date }) => {
@@ -580,14 +693,10 @@ export default function AppointmentsClient() {
       }
 
       // Practice hours check
-      if (!withinPracticeHours(start, end, practiceHours)) {
+      const closed = closedReason(start, end, practiceHours);
+      if (closed) {
         revert();
-        const key = DAY_KEYS[start.getDay()];
-        const s = practiceHours[key] ?? DEFAULT_HOURS[key];
-        const msg = !s.isOpen
-          ? `Practice is closed on ${key.charAt(0).toUpperCase() + key.slice(1)}`
-          : `Outside practice hours (${s.openTime} – ${s.closeTime})`;
-        toast.error(msg);
+        toast.error(closed);
         return;
       }
 
@@ -690,7 +799,7 @@ export default function AppointmentsClient() {
       <PageHeader title="Appointments" />
 
       <div className="flex-1 min-h-0 flex flex-col bg-bg-card border border-border rounded-2xl p-3 md:p-4 overflow-hidden">
-        <div className="flex-1 min-h-0" data-help="appointments-calendar">
+        <div ref={calendarBoxRef} className="flex-1 min-h-0" data-help="appointments-calendar">
         <FullCalendar
           ref={calendarRef}
           plugins={[timeGridPlugin, dayGridPlugin, interactionPlugin]}
@@ -717,6 +826,12 @@ export default function AppointmentsClient() {
           editable
           allDaySlot={false}
           select={handleSlotSelect}
+          dateClick={handleDateClick}
+          datesSet={(arg) => {
+            const start = arg.start.getTime();
+            const end = arg.end.getTime();
+            setViewRange((prev) => (prev && prev.start === start && prev.end === end ? prev : { start, end }));
+          }}
           eventClick={handleEventClick}
           eventContent={(arg) => <AppointmentEventContent arg={arg} />}
           eventDrop={updateEventByDrag}
@@ -728,14 +843,18 @@ export default function AppointmentsClient() {
           }}
           customButtons={{
             toggleClosed: {
-              text: showClosed ? "Hide cancelled" : `Show cancelled${closedCount ? ` (${closedCount})` : ""}`,
+              text: compactToolbar
+                ? `${showClosed ? "Hide" : "Show"} cancelled`
+                : showClosed
+                  ? "Hide cancelled"
+                  : `Show cancelled${closedCount ? ` (${closedCount})` : ""}`,
               hint: showClosed
                 ? "Hide cancelled and no-show appointments so their slots can be booked"
                 : "Show cancelled and no-show appointments",
               click: toggleShowClosed,
             },
             availability: {
-              text: "Manage availability",
+              text: compactToolbar ? "Availability" : "Manage availability",
               hint: "Set your working hours and blocked times",
               click: () => setAvailabilityOpen(true),
             },
