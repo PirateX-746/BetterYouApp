@@ -13,6 +13,7 @@ import { PractitionerNotificationsProvider } from "@/contexts/PractitionerNotifi
 import { PractitionerBreadcrumbProvider } from "@/contexts/PractitionerBreadcrumbContext";
 import { SupportInboxProvider } from "@/contexts/SupportInboxContext";
 import { SupportLiveToaster } from "@/components/containers/support/SupportLiveToaster";
+import HelpAssistant from "@/components/containers/help/HelpAssistant";
 import { useLogout } from "@/hooks/useLogout";
 import { Lock } from "lucide-react";
 import { BrandLogo } from "@/components/common/BrandLogo";
@@ -210,6 +211,9 @@ function PractitionerLayoutInner({ children }: { children: ReactNode }) {
           )}
         </main>
       </div>
+
+      {/* Mounted here so it stays open, with its conversation, across pages. */}
+      {!isLocked && <HelpAssistant />}
 
       {isLocked && <LockOverlay />}
     </>

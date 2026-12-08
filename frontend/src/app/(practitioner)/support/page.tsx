@@ -215,6 +215,7 @@ function ContactCard({ onNew }: { onNew: () => void }) {
       <button
         type="button"
         onClick={onNew}
+        data-help="raise-ticket-btn"
         className="w-full h-11 inline-flex items-center justify-center gap-2 rounded-xl bg-primary text-white text-sm font-medium hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 transition-colors cursor-pointer"
       >
         <Plus size={16} aria-hidden /> Raise a ticket
@@ -458,7 +459,7 @@ export default function SupportPage() {
         }
         actions={
           view === "tickets" && (
-            <Button onClick={() => setNewOpen(true)}>
+            <Button onClick={() => setNewOpen(true)} data-help="raise-ticket-btn">
               <Plus aria-hidden /> Raise a ticket
             </Button>
           )

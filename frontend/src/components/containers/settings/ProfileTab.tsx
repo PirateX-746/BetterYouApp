@@ -156,7 +156,7 @@ export default function ProfileTab() {
         <div>
           <p className="text-sm font-medium text-text-primary">Profile Photo</p>
           <p className="text-xs text-text-secondary">JPG, PNG, GIF or WebP · Max 2 MB</p>
-          <button type="button" onClick={() => fileInputRef.current?.click()} className="text-xs text-primary hover:underline mt-1">
+          <button type="button" onClick={() => fileInputRef.current?.click()} className="text-xs text-primary hover:underline mt-1" data-help="change-photo-btn">
             Change photo
           </button>
         </div>
@@ -200,7 +200,7 @@ export default function ProfileTab() {
           <Button type="button" variant="outline" onClick={() => { reset(); setAvatarBase64(savedAvatarBase64); setAvatarPreview(savedAvatarBase64); }} disabled={isSubmitting}>
             Cancel
           </Button>
-          <Button type="submit" disabled={isSubmitting || !hasChanges}>
+          <Button type="submit" disabled={isSubmitting || !hasChanges} data-help="profile-save-btn">
             {isSubmitting ? <Loader2 size={15} className="animate-spin mr-1.5" /> : <Save size={15} className="mr-1.5" />}
             {isSubmitting ? "Saving…" : "Save Changes"}
           </Button>

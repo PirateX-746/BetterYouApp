@@ -207,7 +207,7 @@ export default function MedicationsPage() {
           </div>
         }
         actions={
-          <Button onClick={() => setShowForm(true)}>
+          <Button onClick={() => setShowForm(true)} data-help="add-library-medication-btn">
             <Plus aria-hidden />
             Add medication
           </Button>

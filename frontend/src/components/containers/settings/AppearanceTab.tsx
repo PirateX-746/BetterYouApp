@@ -129,7 +129,7 @@ export default function AppearanceTab() {
                         Select or follow your system theme
                     </p>
 
-                    <div className={styles.themeGrid}>
+                    <div className={styles.themeGrid} data-help="theme-options">
                         {THEME_OPTIONS.map(({ mode, label, icon: Icon }) => {
                             const active = themeMode === mode;
                             const showLight = mode !== "dark";

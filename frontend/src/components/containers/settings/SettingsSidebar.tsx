@@ -26,6 +26,7 @@ export default function SettingsSidebar({ activeTab, setActiveTab }: Props) {
                     return (
                         <button
                             key={tab.id}
+                            data-help={`settings-${tab.id}`}
                             onClick={() => setActiveTab(tab.id)}
                             className={`${styles.navItem} ${activeTab === tab.id ? styles.navItemActive : ""}`}
                         >

@@ -69,7 +69,7 @@ export default function SecurityTab() {
         </p>
       </div>
 
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" data-help="change-password-form">
         {/* Current password */}
         <div className="space-y-1.5">
           <Label>Current Password</Label>
@@ -136,7 +136,7 @@ export default function SecurityTab() {
           <Button type="button" variant="outline" onClick={() => reset()} disabled={isSubmitting}>
             Cancel
           </Button>
-          <Button type="submit" disabled={isSubmitting}>
+          <Button type="submit" disabled={isSubmitting} data-help="change-password-btn">
             {isSubmitting ? <Loader2 size={14} className="animate-spin mr-1.5" /> : <Save size={14} className="mr-1.5" />}
             {isSubmitting ? "Updating…" : "Update Password"}
           </Button>
@@ -160,7 +160,7 @@ export default function SecurityTab() {
             </div>
           </div>
           {hasPortalPin && (
-            <Button type="button" variant="outline" onClick={() => setResetPinOpen(true)}>
+            <Button type="button" variant="outline" onClick={() => setResetPinOpen(true)} data-help="reset-pin-btn">
               Reset PIN
             </Button>
           )}

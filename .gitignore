@@ -86,6 +86,9 @@ design-system/
 !frontend/DESIGN_SYSTEM.md
 # How production is deployed (Railway, or a VPS) — shared, no secrets.
 !DEPLOY.md
+# How releases are versioned and published; the PR template feeds release notes.
+!RELEASING.md
+!.github/pull_request_template.md
 
 # One-off local debugging scripts: hash.js hard-codes a password, and the
 # inspect/list scripts dump patient emails and password hashes.

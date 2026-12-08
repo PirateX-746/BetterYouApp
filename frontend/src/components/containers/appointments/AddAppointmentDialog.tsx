@@ -290,7 +290,7 @@ export default function AddAppointmentDialog({
           {event && !isClosedOut && (
             <div className="flex items-center gap-1 -ml-2">
               {onStatusChange && (
-                <Button variant="danger-ghost" size="sm" onClick={() => setConfirm("cancel")} disabled={busy}>
+                <Button variant="danger-ghost" size="sm" onClick={() => setConfirm("cancel")} disabled={busy} data-help="appointment-cancel-btn">
                   <XCircle aria-hidden /> Cancel appointment
                 </Button>
               )}
@@ -307,7 +307,7 @@ export default function AddAppointmentDialog({
             </div>
           )}
           <div className="flex gap-2 ml-auto">
-            <Button onClick={handleSubmit} disabled={!canSave} loading={saving} title={hoursError ?? undefined}>
+            <Button onClick={handleSubmit} disabled={!canSave} loading={saving} title={hoursError ?? undefined} data-help="appointment-save-btn">
               {saving ? "Saving…" : event ? "Save changes" : "Schedule"}
             </Button>
           </div>
@@ -337,7 +337,7 @@ export default function AddAppointmentDialog({
                 <div className="flex flex-wrap items-center gap-2 border-t border-border-light px-4 py-3">
                   {!isClosedOut && onStatusChange && hasStarted && (
                     <>
-                      <Button variant="secondary" size="sm" onClick={handleMarkCompleted} disabled={busy} loading={markingComplete}>
+                      <Button variant="secondary" size="sm" onClick={handleMarkCompleted} disabled={busy} loading={markingComplete} data-help="appointment-complete-btn">
                         {!markingComplete && <CheckCircle2 className="text-success-strong" aria-hidden />}
                         Mark completed
                       </Button>
@@ -349,7 +349,7 @@ export default function AddAppointmentDialog({
                   )}
                   {/* Assessable from the session's start, unless cancelled / no-show. */}
                   {hasStarted && event.status !== "cancelled" && event.status !== "no_show" && (
-                    <Button asChild variant="tertiary" size="sm">
+                    <Button asChild variant="tertiary" size="sm" data-help="session-assessment-btn">
                       <Link href={`/assessments?appointment=${event.id}`}>
                         <ClipboardList aria-hidden /> Session assessment
                       </Link>
@@ -402,7 +402,7 @@ export default function AddAppointmentDialog({
           </FieldGroup>
 
           <FieldGroup legend="When">
-            <div className="grid grid-cols-2 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)] gap-3">
+            <div data-help="appointment-when" className="grid grid-cols-2 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)] gap-3">
               <Field label="Date" htmlFor="appt-date" className="col-span-2 sm:col-span-1">
                 <input
                   id="appt-date"

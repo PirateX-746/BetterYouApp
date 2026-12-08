@@ -181,6 +181,7 @@ function TypeEditor({
     >
       <form
         id="appointment-type-form"
+        data-help="appointment-type-form"
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
@@ -395,6 +396,7 @@ export default function AppointmentTypesTab() {
         </div>
         <button
           type="button"
+          data-help="add-appointment-type-btn"
           onClick={() => openEditor(null)}
           className="h-11 shrink-0 inline-flex items-center justify-center gap-2 px-4 rounded-xl bg-primary text-white text-sm font-medium hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 transition-colors cursor-pointer"
         >

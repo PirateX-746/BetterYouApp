@@ -690,7 +690,7 @@ export default function AppointmentsClient() {
       <PageHeader title="Appointments" />
 
       <div className="flex-1 min-h-0 flex flex-col bg-bg-card border border-border rounded-2xl p-3 md:p-4 overflow-hidden">
-        <div className="flex-1 min-h-0">
+        <div className="flex-1 min-h-0" data-help="appointments-calendar">
         <FullCalendar
           ref={calendarRef}
           plugins={[timeGridPlugin, dayGridPlugin, interactionPlugin]}

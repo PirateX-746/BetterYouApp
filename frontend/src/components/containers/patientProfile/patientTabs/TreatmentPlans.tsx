@@ -190,7 +190,7 @@ export default function TreatmentPlansTab() {
         <p className="text-sm text-text-secondary">
           {plans.length} plan{plans.length !== 1 ? "s" : ""}
         </p>
-        <Button size="sm" onClick={() => setShowForm((p) => !p)}>
+        <Button size="sm" onClick={() => setShowForm((p) => !p)} data-help="new-plan-btn">
           <Plus size={15} className="mr-1.5" />
           New Plan
         </Button>
@@ -199,7 +199,7 @@ export default function TreatmentPlansTab() {
       {showForm && (
         <div ref={formRef} className="bg-bg-light border border-border rounded-2xl p-5">
           <h3 className="text-sm font-semibold text-text-primary mb-4">New Treatment Plan</h3>
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} className="space-y-4" data-help="treatment-plan-form">
             <div>
               <Label htmlFor="tp-title">Plan Title *</Label>
               <Input

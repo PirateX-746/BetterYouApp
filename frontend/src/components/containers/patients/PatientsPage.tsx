@@ -236,7 +236,7 @@ export default function PatientsPage() {
           </>
         }
         actions={
-          <Button asChild>
+          <Button asChild data-help="add-patient-btn">
             <Link href="/patients/new">
               <Plus aria-hidden />
               Add patient
@@ -296,7 +296,7 @@ export default function PatientsPage() {
       ) : (
         <>
           {/* ── Mobile / tablet cards (below the sidebar breakpoint) ── */}
-          <div className="flex flex-col gap-2 lg:hidden flex-1 min-h-0 overflow-y-auto">
+          <div data-help="patients-table" className="flex flex-col gap-2 lg:hidden flex-1 min-h-0 overflow-y-auto">
             {filtered.map((p) => (
               <button
                 key={p._id}
@@ -331,6 +331,7 @@ export default function PatientsPage() {
           <DataTable
             fill
             className="hidden lg:flex"
+            helpId="patients-table"
             columns={patientColumns}
             data={filtered}
             getRowId={(p) => p._id}

@@ -96,7 +96,7 @@ export default function AddPatientPage() {
         subtitle="Fields marked * are required. You can add or change the rest later from the patient's profile."
       />
 
-      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5 pb-24">
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5 pb-24" data-help="patient-form">
         {serverError && (
           <div role="alert" className="flex items-start gap-2 rounded-md border border-danger/30 bg-danger/5 px-4 py-3 text-sm text-danger-strong">
             <AlertCircle size={16} className="mt-0.5 shrink-0" aria-hidden />
@@ -222,6 +222,7 @@ export default function AddPatientPage() {
           </button>
           <button
             type="submit"
+            data-help="patient-save-btn"
             disabled={isSubmitting}
             className="h-11 inline-flex items-center gap-2 px-5 rounded-md bg-primary text-white text-sm font-medium hover:bg-primary-hover transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >

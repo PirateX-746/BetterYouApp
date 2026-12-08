@@ -39,6 +39,8 @@ interface DataTableProps<T> {
   footer?: ReactNode;
   emptyState?: ReactNode;
   className?: string;
+  /** `data-help` tag for Help Assistant tours. */
+  helpId?: string;
   /**
    * Grow to fill the remaining height of a flex-column parent (e.g. <Page fill>)
    * and scroll only the rows. Ignores maxBodyHeight.
@@ -91,6 +93,7 @@ export function DataTable<T>({
   footer,
   emptyState,
   className,
+  helpId,
   fill = false,
   defaultSort,
   pageSize = 25,
@@ -162,6 +165,7 @@ export function DataTable<T>({
 
   return (
     <div
+      data-help={helpId}
       className={`bg-bg-card border border-border/70 rounded-2xl shadow-xs overflow-hidden ${fill ? "flex flex-col flex-1 min-h-0" : ""} ${className ?? ""}`}
     >
       {/* Header — its own scroll container, no vertical overflow, ever. */}

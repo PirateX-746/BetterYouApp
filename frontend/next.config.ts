@@ -1,4 +1,13 @@
 import type { NextConfig } from "next";
+import { version } from "./package.json";
+
+/**
+ * The release version (package.json, bumped by scripts/bump-version.sh) and
+ * the commit it was built from. Railway passes RAILWAY_GIT_COMMIT_SHA as a
+ * build arg (see Dockerfile); locally it is empty and only the version shows.
+ */
+const APP_VERSION = version;
+const APP_COMMIT = (process.env.RAILWAY_GIT_COMMIT_SHA ?? process.env.GITHUB_SHA ?? "").slice(0, 7);
 
 /**
  * Sent with every page. No script-src CSP yet: the theme bootstrap in the
@@ -20,12 +29,17 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
     // Self-contained server in .next/standalone for the Docker image.
     output: "standalone",
+    env: {
+        NEXT_PUBLIC_APP_VERSION: APP_VERSION,
+        NEXT_PUBLIC_APP_COMMIT: APP_COMMIT,
+    },
     allowedDevOrigins: [
         "localhost",
         "192.168.1.41",
         "0.0.0.0",
     ],
     experimental: {
+        agentUpgrade: "security",
         // The /api rewrite buffers request bodies, capped at 10 MB by default.
         // Document uploads are allowed up to 20 MB (backend UPLOAD_LIMITS), so
         // leave headroom for multipart overhead; the backend enforces the cap.
