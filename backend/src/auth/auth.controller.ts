@@ -27,10 +27,11 @@ import {
   ROLE_COOKIE,
   authCookieOptions,
   isAdminPortalRequest,
+  sessionTokenFrom,
 } from './auth.cookies';
 import { SkipAudit } from '../audit/skip-audit.decorator';
 
-// Sign-ins are recorded by AuthService; the rest is session plumbing.
+// Account events (sign-in, sign-out, passwords) are recorded by AuthService.
 @SkipAudit()
 @Controller('auth')
 export class AuthController {
@@ -72,6 +73,7 @@ export class AuthController {
   logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const { maxAge: _maxAge, ...clearOptions } = authCookieOptions();
     void _maxAge;
+    void this.authService.recordSignOut(sessionTokenFrom(req));
     // Sign out of one portal only; the other portal's session (if any) in
     // this browser stays signed in.
     if (isAdminPortalRequest(req)) {

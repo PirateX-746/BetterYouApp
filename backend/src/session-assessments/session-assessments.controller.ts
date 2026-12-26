@@ -75,7 +75,7 @@ export class SessionAssessmentsController {
   }
 
   /** Autosave / save draft. 409 if `revision` is stale. */
-  @SkipAudit() // editor autosave (every ~1s while typing); submit is audited
+  @SkipAudit() // autosaves every ~1s; service records it once per 10 min
   @Patch(':id')
   save(
     @Param('id') id: string,

@@ -77,9 +77,56 @@ export class AuthService {
 
   private getModelForRole(role: Role): Model<any> {
     if (role === Role.SUPER_ADMIN) return this.platformAdminModel;
-    return role === Role.PRACTITIONER
-      ? this.practitionerModel
-      : this.patientModel;
+    // Practice admins and staff live with the practitioners.
+    return role === Role.PATIENT ? this.patientModel : this.practitionerModel;
+  }
+
+  /** Audits an account event; pass `failure` when it was refused. */
+  private recordAuth(
+    account: { _id: unknown; role: string },
+    action: string,
+    failure?: string,
+  ) {
+    const id = String(account._id as string);
+    const { practiceId } = account as { practiceId?: unknown };
+    const role = account.role as Role;
+    void this.audit.record({
+      practiceId: practiceId ? String(practiceId as string) : null,
+      actorId: id,
+      actorRole: role,
+      action,
+      entityType:
+        role === Role.SUPER_ADMIN
+          ? 'PlatformAdmin'
+          : role === Role.PATIENT
+            ? 'Patient'
+            : 'Practitioner',
+      entityId: id,
+      ...(failure
+        ? { outcome: 'failed' as const, statusCode: 401, reason: failure }
+        : {}),
+    });
+  }
+
+  /**
+   * Audits a sign-out. The route is public (an expired session must still be
+   * able to clear its cookie), so the account comes from the token itself; an
+   * invalid or expired one records nothing.
+   */
+  async recordSignOut(token: string | null) {
+    if (!token) return;
+    try {
+      const { sub, role } = this.jwtService.verify<{ sub: string; role: Role }>(
+        token,
+      );
+      const account = (await this.getModelForRole(role)
+        .findById(sub)
+        .select('role practiceId')
+        .lean()) as { _id: unknown; role: string } | null;
+      if (account) this.recordAuth(account, 'auth.logout');
+    } catch {
+      // Not a live session: nothing to record.
+    }
   }
 
   async patientSignup(dto: CreatePatientDto) {
@@ -151,12 +198,14 @@ export class AuthService {
       (await bcrypt.compare(password, user.resetPasswordHash));
 
     if (!isPasswordValid && !usedResetPassword) {
+      this.recordAuth(user, 'auth.login', 'Wrong password');
       throw new UnauthorizedException('Invalid credentials');
     }
 
     // JwtStrategy rejects a disabled account on every request; refusing here
     // too keeps it from getting a token (and a half-working session) at all.
     if (user.isActive === false) {
+      this.recordAuth(user, 'auth.login', 'Account is disabled');
       throw new UnauthorizedException('This account has been disabled');
     }
 
@@ -172,6 +221,7 @@ export class AuthService {
         : (PRACTICE_MEMBER_ROLES as readonly Role[]).includes(actualRole);
 
     if (!validPortal) {
+      this.recordAuth(user, 'auth.login', 'Wrong portal');
       throw new UnauthorizedException(
         'You are trying to access the wrong portal',
       );
@@ -200,6 +250,7 @@ export class AuthService {
       user.tempPasswordExpiresAt &&
       user.tempPasswordExpiresAt.getTime() < Date.now()
     ) {
+      this.recordAuth(user, 'auth.login', 'Temporary password expired');
       throw new UnauthorizedException(
         'Your temporary password has expired. Please request a new one.',
       );
@@ -273,6 +324,7 @@ export class AuthService {
 
     if (!valid && !usedResetPassword) {
       this.logger.warn(`Failed platform login for ${admin._id.toString()}`);
+      this.recordAuth(admin, 'auth.platform_login', 'Wrong password');
       throw new UnauthorizedException('Invalid credentials');
     }
 
@@ -373,6 +425,7 @@ export class AuthService {
     );
 
     this.logger.log(`Reset password issued for ${role} ${user._id.toString()}`);
+    this.recordAuth(user, 'auth.password_reset_requested');
 
     // Not awaited: the response must take the same time whether or not the
     // account exists, or its latency would reveal which emails are registered.
@@ -466,6 +519,7 @@ export class AuthService {
 
     const adminId = admin._id.toString();
     this.logger.log(`Reset password issued for platform admin ${adminId}`);
+    this.recordAuth(admin, 'auth.password_reset_requested');
 
     // Not awaited, so response time doesn't reveal whether the account exists.
     this.email
@@ -531,6 +585,7 @@ export class AuthService {
     );
 
     this.logger.log(`Password changed for ${role} ${user._id.toString()}`);
+    this.recordAuth(user, 'auth.password_changed');
 
     return { message: 'Password updated successfully' };
   }

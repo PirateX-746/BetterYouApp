@@ -26,6 +26,7 @@ import {
   formatDateTime,
   useAsync,
 } from "@/lib/superadmin/api";
+import { auditLabel } from "@/lib/superadmin/auditLabels";
 
 /** Tallest bar in the signups chart, in pixels. */
 const BAR_MAX_PX = 100;
@@ -39,7 +40,7 @@ const BAR_MAX_PX = 100;
 export default function PlatformDashboardPage() {
   const metrics = useAsync(fetchMetrics, []);
   const practices = useAsync(fetchPractices, []);
-  const audit = useAsync(() => fetchAuditLogs(6), []);
+  const audit = useAsync(() => fetchAuditLogs({ limit: 6 }), []);
 
   const m = metrics.data;
   const recentPractices = (practices.data ?? []).slice(0, 5);
@@ -182,14 +183,14 @@ export default function PlatformDashboardPage() {
       {/* ── Activity ── */}
       <SectionCard
         title="Recent activity"
-        subtitle="Platform actions — names of what changed, never its contents"
+        subtitle="Across every practice — names of what changed, never its contents"
         action={<CardLink href="/admin/audit-logs">Full audit log</CardLink>}
       >
         {audit.loading ? (
           <LoadingState />
         ) : audit.error ? (
           <ErrorState message={audit.error} onRetry={audit.reload} />
-        ) : (audit.data ?? []).length === 0 ? (
+        ) : (audit.data?.items ?? []).length === 0 ? (
           <EmptyBlock
             icon={Activity}
             title="No recorded activity"
@@ -197,15 +198,19 @@ export default function PlatformDashboardPage() {
           />
         ) : (
           <ul className="divide-y divide-border">
-            {(audit.data ?? []).map((a) => (
+            {(audit.data?.items ?? []).map((a) => (
               <li key={a._id} className="flex items-start justify-between gap-3 px-5 py-3">
                 <div className="min-w-0">
                   <p className="text-sm text-text-primary">
-                    <span className="font-mono">{a.action}</span>
-                    <span className="text-text-secondary"> on {a.entityType} </span>
-                    <span className="font-mono text-xs text-text-secondary">{a.entityId}</span>
+                    {auditLabel(a.action)}
+                    {a.outcome === "failed" && (
+                      <span className="ml-2 text-xs font-semibold text-danger-strong">Failed</span>
+                    )}
                   </p>
-                  <p className="text-xs text-text-secondary mt-0.5 truncate">{a.actorRole.replace("_", " ")}</p>
+                  <p className="text-xs text-text-secondary mt-0.5 truncate">
+                    {a.actorName ?? a.actorRole.replace("_", " ")}
+                    {a.practiceName ? ` · ${a.practiceName}` : ""}
+                  </p>
                 </div>
                 <time dateTime={a.createdAt} className="text-xs text-text-secondary whitespace-nowrap shrink-0">
                   {formatDateTime(a.createdAt)}
