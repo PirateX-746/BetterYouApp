@@ -45,11 +45,26 @@ export class AuditLog {
   @Prop({ type: Object, default: {} })
   metadata: Record<string, unknown>;
 
+  /**
+   * Whether the action went through. Entries written before failures were
+   * recorded have no value and were all successful.
+   */
+  @Prop({ type: String, enum: ['success', 'failed'], default: 'success' })
+  outcome: 'success' | 'failed';
+
+  /** HTTP status of a failed action. */
+  @Prop() statusCode?: number;
+
+  /** Why it failed, as told to the user. Our own wording, never their input. */
+  @Prop({ maxlength: 300 }) reason?: string;
+
   @Prop() ipAddress?: string;
 }
 
 export type AuditLogDocument = HydratedDocument<AuditLog>;
 export const AuditLogSchema = SchemaFactory.createForClass(AuditLog);
 
+AuditLogSchema.index({ createdAt: -1, _id: -1 });
+AuditLogSchema.index({ outcome: 1, createdAt: -1 });
 AuditLogSchema.index({ practiceId: 1, createdAt: -1 });
 AuditLogSchema.index({ actorId: 1, createdAt: -1 });

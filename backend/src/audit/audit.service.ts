@@ -13,8 +13,25 @@ export interface AuditInput {
   entityType: string;
   entityId: string;
   metadata?: Record<string, unknown>;
+  /** Defaults to 'success'. */
+  outcome?: 'success' | 'failed';
+  statusCode?: number;
+  reason?: string;
   ipAddress?: string;
 }
+
+export interface AuditQuery {
+  page: number;
+  limit: number;
+  role?: Role;
+  outcome?: 'success' | 'failed';
+  /** Matches action, entity type or entity id. */
+  q?: string;
+  /** Actors whose name matched `q`, included alongside the text match. */
+  actorIds?: Types.ObjectId[];
+}
+
+const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 @Injectable()
 export class AuditService {
@@ -24,6 +41,9 @@ export class AuditService {
     @InjectModel(AuditLog.name)
     private readonly auditModel: Model<AuditLogDocument>,
   ) {}
+
+  /** key → when it may be recorded again. See recordOnce(). */
+  private readonly recent = new Map<string, number>();
 
   /**
    * Writes an audit entry.
@@ -46,6 +66,9 @@ export class AuditService {
         entityType: input.entityType,
         entityId: input.entityId,
         metadata: input.metadata ?? {},
+        outcome: input.outcome ?? 'success',
+        statusCode: input.statusCode,
+        reason: input.reason?.slice(0, 300),
         ipAddress: input.ipAddress ?? currentRequestIp(),
       });
     } catch (err) {
@@ -63,7 +86,59 @@ export class AuditService {
       .exec();
   }
 
-  async listPlatform(limit = 100) {
-    return this.auditModel.find().sort({ createdAt: -1 }).limit(limit).exec();
+  /**
+   * Like record(), but the same actor + action + entity + outcome is written
+   * at most once per window. For things that repeat by themselves (autosave,
+   * a client retrying a failing request) and would bury everything else.
+   */
+  async recordOnce(input: AuditInput, windowMs: number): Promise<void> {
+    const now = Date.now();
+    const key = [
+      input.actorId,
+      input.action,
+      input.entityId,
+      input.outcome ?? 'success',
+      input.statusCode ?? '',
+      input.reason ?? '',
+    ].join('|');
+    if ((this.recent.get(key) ?? 0) > now) return;
+    if (this.recent.size > 5000) {
+      for (const [k, until] of this.recent) {
+        if (until <= now) this.recent.delete(k);
+      }
+    }
+    this.recent.set(key, now + windowMs);
+    await this.record(input);
+  }
+
+  /** One page of the platform log, newest first, plus the matching total. */
+  async listPlatform(query: AuditQuery) {
+    const filter: Record<string, unknown> = {};
+    if (query.role) filter.actorRole = query.role;
+    if (query.outcome === 'failed') filter.outcome = 'failed';
+    // Older entries have no outcome; they were all successes.
+    if (query.outcome === 'success') filter.outcome = { $ne: 'failed' };
+    if (query.q) {
+      const re = new RegExp(escapeRegex(query.q), 'i');
+      filter.$or = [
+        { action: re },
+        { entityType: re },
+        { entityId: re },
+        ...(query.actorIds?.length
+          ? [{ actorId: { $in: query.actorIds } }]
+          : []),
+      ];
+    }
+    const [items, total] = await Promise.all([
+      this.auditModel
+        .find(filter)
+        .sort({ createdAt: -1, _id: -1 })
+        .skip((query.page - 1) * query.limit)
+        .limit(query.limit)
+        .lean()
+        .exec(),
+      this.auditModel.countDocuments(filter).exec(),
+    ]);
+    return { items, total };
   }
 }

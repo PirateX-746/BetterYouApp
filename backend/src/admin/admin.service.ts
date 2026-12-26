@@ -32,6 +32,7 @@ import {
   invitationAcceptUrl,
   renderInvitationEmail,
 } from '../invitations/invitation-email';
+import type { ListAuditLogsQuery } from './dto/list-audit-logs.dto';
 import { PlanKey } from '../subscriptions/schemas/plan.schema';
 
 /**
@@ -117,12 +118,109 @@ export class AdminService {
     }
   }
 
+  /* ========================== audit log ========================== */
+
+  /**
+   * One page of the audit log with who acted and in which practice.
+   * Patients are deliberately left unnamed: no PHI in the console.
+   */
+  async listAuditLogs(query: ListAuditLogsQuery) {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 50;
+    const q = query.q?.trim();
+
+    let actorIds: Types.ObjectId[] = [];
+    if (q) {
+      // Every word must appear, so "asha rao" finds Asha Rao.
+      const words = q
+        .split(/\s+/)
+        .map((w) => new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'));
+      const [staff, admins] = await Promise.all([
+        this.practitionerModel
+          .find({
+            $and: words.map((w) => ({
+              $or: [{ firstName: w }, { lastName: w }, { email: w }],
+            })),
+          })
+          .select('_id')
+          .limit(200)
+          .lean()
+          .exec(),
+        this.platformAdminModel
+          .find({
+            $and: words.map((w) => ({ $or: [{ name: w }, { email: w }] })),
+          })
+          .select('_id')
+          .lean()
+          .exec(),
+      ]);
+      actorIds = [...staff, ...admins].map((a) => a._id as Types.ObjectId);
+    }
+
+    const { items, total } = await this.audit.listPlatform({
+      page,
+      limit,
+      role: query.role,
+      outcome: query.outcome,
+      q,
+      actorIds,
+    });
+
+    const actors = items.map((i) => i.actorId);
+    const [staff, admins, practices] = await Promise.all([
+      this.practitionerModel
+        .find({ _id: { $in: actors } })
+        .select('firstName lastName')
+        .lean()
+        .exec(),
+      this.platformAdminModel
+        .find({ _id: { $in: actors } })
+        .select('name')
+        .lean()
+        .exec(),
+      this.practiceModel
+        .find({ _id: { $in: items.map((i) => i.practiceId).filter(Boolean) } })
+        .select('name')
+        .lean()
+        .exec(),
+    ]);
+    const names = new Map<string, string>([
+      ...staff.map(
+        (s) =>
+          [
+            String(s._id),
+            [s.firstName, s.lastName].filter(Boolean).join(' '),
+          ] as const,
+      ),
+      ...admins.map((a) => [String(a._id), a.name] as const),
+    ]);
+    const practiceNames = new Map(
+      practices.map((p) => [String(p._id), p.name] as const),
+    );
+
+    return {
+      items: items.map((i) => ({
+        ...i,
+        outcome: i.outcome ?? 'success',
+        actorName: names.get(String(i.actorId)) ?? null,
+        practiceName: i.practiceId
+          ? (practiceNames.get(String(i.practiceId)) ?? null)
+          : null,
+      })),
+      total,
+      page,
+      limit,
+    };
+  }
+
   /* ========================== own profile ========================== */
 
   async getOwnProfile(user: AuthUser) {
     const admin = await this.platformAdminModel
       .findById(user.userId)
-      .select('name firstName lastName email role isActive lastLoginAt createdAt')
+      .select(
+        'name firstName lastName email role isActive lastLoginAt createdAt',
+      )
       .lean()
       .exec();
     if (!admin) throw new NotFoundException('Account not found');
@@ -137,10 +235,14 @@ export class AdminService {
     const admin = await this.platformAdminModel
       .findByIdAndUpdate(
         user.userId,
-        { $set: { firstName: input.firstName, lastName: input.lastName, name } },
+        {
+          $set: { firstName: input.firstName, lastName: input.lastName, name },
+        },
         { new: true },
       )
-      .select('name firstName lastName email role isActive lastLoginAt createdAt')
+      .select(
+        'name firstName lastName email role isActive lastLoginAt createdAt',
+      )
       .lean()
       .exec();
     if (!admin) throw new NotFoundException('Account not found');

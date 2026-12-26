@@ -11,7 +11,7 @@ import {
 } from '@nestjs/common';
 import type { Request } from 'express';
 import { AdminService } from './admin.service';
-import { AuditService } from '../audit/audit.service';
+import { ListAuditLogsQuery } from './dto/list-audit-logs.dto';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Role } from '../common/role.enum';
 import type { AuthedRequest } from '../common/auth-user';
@@ -40,10 +40,7 @@ import { SkipAudit } from '../audit/skip-audit.decorator';
 @SkipAudit()
 @Controller('admin')
 export class AdminController {
-  constructor(
-    private readonly admin: AdminService,
-    private readonly audit: AuditService,
-  ) {}
+  constructor(private readonly admin: AdminService) {}
 
   private ip(req: Request): string | undefined {
     return req.ip ?? undefined;
@@ -196,8 +193,7 @@ export class AdminController {
   /* --------------------------- audit log --------------------------- */
 
   @Get('audit-logs')
-  auditLogs(@Query('limit') limit?: string) {
-    const n = Math.min(Number(limit) || 100, 500);
-    return this.audit.listPlatform(n);
+  auditLogs(@Query() query: ListAuditLogsQuery) {
+    return this.admin.listAuditLogs(query);
   }
 }

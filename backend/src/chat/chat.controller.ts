@@ -10,9 +10,9 @@ import {
 } from '@nestjs/common';
 import { ChatService } from './chat.service';
 import { SseService } from '../sse/sse.service';
-import { Role } from '../common/role.enum';
 import {
   assertSelf,
+  isPractitioner,
   type AuthedRequest,
   type AuthUser,
 } from '../common/auth-user';
@@ -74,10 +74,9 @@ export class ChatController {
   ) {
     // The caller must be opening a thread they are part of — a patient can
     // only be the patient side, a practitioner only the practitioner side.
-    const ownSide =
-      req.user.role === Role.PRACTITIONER
-        ? body.practitionerId
-        : body.patientId;
+    const ownSide = isPractitioner(req.user)
+      ? body.practitionerId
+      : body.patientId;
     assertSelf(req.user, String(ownSide));
 
     return this.chatService.getOrCreateConversation(
@@ -96,8 +95,7 @@ export class ChatController {
 
     // Derive both the side and the user from the verified token rather than
     // trusting the body, so a caller cannot clear someone else's badge.
-    const role =
-      req.user.role === Role.PRACTITIONER ? 'practitioner' : 'patient';
+    const role = isPractitioner(req.user) ? 'practitioner' : 'patient';
     void body;
 
     await this.chatService.resetUnread(conversationId, role);

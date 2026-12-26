@@ -9,6 +9,7 @@ import { Model, Types } from 'mongoose';
 import * as crypto from 'crypto';
 import * as bcrypt from 'bcrypt';
 import { Role } from '../common/role.enum';
+import { AuditService } from '../audit/audit.service';
 import {
   Invitation,
   InvitationDocument,
@@ -38,6 +39,7 @@ export class InvitationsService {
     private readonly practitionerModel: Model<Practitioner>,
     @InjectModel(Practice.name)
     private readonly practiceModel: Model<PracticeDocument>,
+    private readonly audit: AuditService,
   ) {}
 
   /**
@@ -184,6 +186,14 @@ export class InvitationsService {
     }
 
     this.logger.log(`Invitation accepted by ${invite.email}`);
+    void this.audit.record({
+      practiceId: String(invite.practiceId),
+      actorId: String(practitioner._id),
+      actorRole: invite.role,
+      action: 'practitioner.invite_accepted',
+      entityType: 'Invitation',
+      entityId: String(invite._id),
+    });
     return { id: String(practitioner._id), email: invite.email };
   }
 

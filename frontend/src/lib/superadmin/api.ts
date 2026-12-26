@@ -97,8 +97,28 @@ export interface AuditEntry {
   entityType: string;
   entityId: string;
   metadata: Record<string, unknown>;
+  outcome: "success" | "failed";
+  /** Set on failed actions only. */
+  statusCode?: number;
+  reason?: string;
+  /** Null for patients (never named in the console) and removed accounts. */
+  actorName: string | null;
+  practiceName: string | null;
   ipAddress?: string;
   createdAt: string;
+}
+
+export interface AuditPage {
+  items: AuditEntry[];
+  total: number;
+}
+
+export interface AuditFilters {
+  page?: number;
+  limit?: number;
+  role?: string;
+  outcome?: "success" | "failed";
+  q?: string;
 }
 
 /* --------------------------- normalising --------------------------- */
@@ -146,10 +166,8 @@ export async function fetchPlatformPractitioners(): Promise<
   return data;
 }
 
-export async function fetchAuditLogs(limit = 100): Promise<AuditEntry[]> {
-  const { data } = await api.get<AuditEntry[]>("/admin/audit-logs", {
-    params: { limit },
-  });
+export async function fetchAuditLogs(filters: AuditFilters = {}): Promise<AuditPage> {
+  const { data } = await api.get<AuditPage>("/admin/audit-logs", { params: filters });
   return data;
 }
 

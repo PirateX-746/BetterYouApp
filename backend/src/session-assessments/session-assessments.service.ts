@@ -73,6 +73,9 @@ type AssessmentRow = Pick<
   | 'followUpRequired'
 > & { appointmentId: unknown; patientId: unknown; practitionerId: unknown };
 
+/** A draft being edited is audited once per this window. */
+const DRAFT_AUDIT_WINDOW_MS = 10 * 60_000;
+
 @Injectable()
 export class SessionAssessmentsService {
   private readonly logger = new Logger(SessionAssessmentsService.name);
@@ -376,6 +379,19 @@ export class SessionAssessmentsService {
       )
       .lean();
     if (!updated) throw await this.conflict(a._id);
+    // The editor autosaves about every second while typing: one entry per
+    // editing stretch, not one per keystroke.
+    void this.audit.recordOnce(
+      {
+        practiceId: user.practiceId ?? null,
+        actorId: user.userId,
+        actorRole: user.role,
+        action: 'session_assessment.draft_saved',
+        entityType: 'SessionAssessment',
+        entityId: id,
+      },
+      DRAFT_AUDIT_WINDOW_MS,
+    );
     return this.bundle(updated as Lean<SessionAssessment>, user);
   }
 

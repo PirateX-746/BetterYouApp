@@ -27,6 +27,8 @@ import {
 import { AppointmentTypesService } from '../appointment-types/appointment-types.service';
 import { Patient } from '../patients/schemas/patient.schema';
 import { localParts, zonedInstant } from './practice-time';
+import { AuditService } from '../audit/audit.service';
+import { Role } from '../common/role.enum';
 import { AppointmentNotificationsService } from './appointment-notifications.service';
 
 const DAY_KEYS = [
@@ -83,6 +85,7 @@ export class AppointmentsService {
     private readonly practitionersService: PractitionersService,
     private readonly appointmentTypesService: AppointmentTypesService,
     private readonly notifications: AppointmentNotificationsService,
+    private readonly audit: AuditService,
   ) {}
 
   /**
@@ -706,18 +709,32 @@ export class AppointmentsService {
         .lean(),
       appt.practiceId
         ? db
-            .model<{ name: string; phone?: string; email?: string; timezone?: string }>('Practice')
-            .findById(appt.practiceId, { name: 1, phone: 1, email: 1, timezone: 1 })
+            .model<{
+              name: string;
+              phone?: string;
+              email?: string;
+              timezone?: string;
+            }>('Practice')
+            .findById(appt.practiceId, {
+              name: 1,
+              phone: 1,
+              email: 1,
+              timezone: 1,
+            })
             .lean()
         : null,
     ]);
 
     let blockedReason: string | null = null;
     const msLeft = appt.start.getTime() - Date.now();
-    if (payload.act === 'confirm' && appt.status === AppointmentStatus.CONFIRMED) {
+    if (
+      payload.act === 'confirm' &&
+      appt.status === AppointmentStatus.CONFIRMED
+    ) {
       blockedReason = 'already_confirmed';
     } else if (!LIVE_STATUSES.includes(appt.status)) {
-      blockedReason = appt.status === AppointmentStatus.CANCELLED ? 'cancelled' : 'closed';
+      blockedReason =
+        appt.status === AppointmentStatus.CANCELLED ? 'cancelled' : 'closed';
     } else if (
       payload.act === 'cancel' &&
       msLeft < PATIENT_CANCEL_CUTOFF_HOURS * 60 * 60_000
@@ -752,6 +769,16 @@ export class AppointmentsService {
       String(appt.patientId),
       payload.act,
     );
+    // No session on this route: the signed link identifies the patient.
+    void this.audit.record({
+      practiceId: appt.practiceId ? String(appt.practiceId) : null,
+      actorId: String(appt.patientId),
+      actorRole: Role.PATIENT,
+      action: `appointment.${payload.act}`,
+      entityType: 'Appointment',
+      entityId: String(appt._id),
+      metadata: { via: 'email_link' },
+    });
     return { action: payload.act, status: updated.status };
   }
 
