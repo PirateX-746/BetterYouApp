@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Trash2, AlertCircle, Clock, CheckCircle2, ClipboardList, XCircle, UserX } from "lucide-react";
+import { Trash2, AlertCircle, Clock, CheckCircle2, ClipboardList, XCircle, UserX, IndianRupee } from "lucide-react";
 import { CalendarEvent } from "@/types/appointment";
 import Link from "next/link";
 import { api, type AppointmentType } from "@/lib/api";
@@ -13,6 +13,8 @@ import { Field, FieldGroup, inputClass, textareaClass } from "@/components/commo
 import { Button } from "@/components/ui/button";
 import SearchableSelect from "../../ui/SearchableSelect";
 import QuickAddPatientDialog from "../patients/QuickAddPatientDialog";
+import RecordPaymentDialog from "../payments/RecordPaymentDialog";
+import { fetchPayments, formatRupees } from "@/lib/payments";
 import type { PracticeHours } from "./AppointmentsClient";
 
 type Patient = { _id: string; firstName: string; lastName?: string };
@@ -93,6 +95,22 @@ export default function AddAppointmentDialog({
   const [notes, setNotes] = useState("");
   // "Add new patient" from the patient picker: the search text, or null when closed.
   const [newPatientName, setNewPatientName] = useState<string | null>(null);
+
+  /** Collected for this appointment so far; null until loaded. */
+  const [paid, setPaid] = useState<number | null>(null);
+  const [collecting, setCollecting] = useState(false);
+  const eventId = event?.id;
+  useEffect(() => {
+    if (!open || !eventId) return;
+    let stale = false;
+    fetchPayments({ appointmentId: eventId })
+      .then((res) => !stale && setPaid(res.totals.all))
+      .catch(() => {});
+    return () => {
+      stale = true;
+      setPaid(null);
+    };
+  }, [open, eventId]);
 
   /* Prefill for edit */
   useEffect(() => {
@@ -360,6 +378,20 @@ export default function AddAppointmentDialog({
             </section>
           )}
 
+          {event && (
+            <section aria-label="Payment" className="flex items-center justify-between gap-3 rounded-xl bg-bg-subtle border border-border-light px-4 py-3">
+              <div className="min-w-0">
+                <p className="text-eyebrow font-semibold uppercase text-text-secondary">Payment</p>
+                <p className="text-footnote text-text-secondary mt-0.5">
+                  {paid ? `${formatRupees(paid)} collected` : paid === 0 ? "Nothing collected yet" : "—"}
+                </p>
+              </div>
+              <Button variant="secondary" size="sm" onClick={() => setCollecting(true)}>
+                <IndianRupee aria-hidden /> Record payment
+              </Button>
+            </section>
+          )}
+
           <FieldGroup legend="Session">
             <Field label="Patient" htmlFor="appt-patient">
               <SearchableSelect
@@ -482,6 +514,12 @@ export default function AddAppointmentDialog({
 
     {event && (
       <>
+      <RecordPaymentDialog
+        open={collecting}
+        onClose={() => setCollecting(false)}
+        onRecorded={(p) => setPaid((sum) => (sum ?? 0) + p.amount)}
+        appointment={{ id: event.id, patientId: event.patientId, title: event.title }}
+      />
       <ConfirmationDialog
         open={confirm === "cancel"}
         onClose={() => !cancelling && setConfirm(null)}

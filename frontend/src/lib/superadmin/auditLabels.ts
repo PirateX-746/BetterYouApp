@@ -39,6 +39,8 @@ const LABELS: Record<string, string> = {
   "patient_medication.created": "Prescribed a medication",
   "patient_medication.updated": "Edited a prescription",
   "patient_medication.deleted": "Deleted a prescription",
+  "payment.created": "Recorded a payment",
+  "payment.void": "Voided a payment",
   "support.tickets": "Opened a support ticket",
   "support.tickets.messages": "Replied to a support ticket",
   "support.tickets.close": "Closed a support ticket",

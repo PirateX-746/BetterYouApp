@@ -32,6 +32,7 @@ const RESOURCES: Record<string, [string, string]> = {
   'session-assessments': ['session_assessment', 'SessionAssessment'],
   documents: ['document', 'MedicalDocument'],
   support: ['support', 'SupportTicket'],
+  payments: ['payment', 'Payment'],
   invitations: ['invitation', 'Invitation'],
   practice: ['practice', 'Practice'],
   admin: ['admin', 'Platform'],

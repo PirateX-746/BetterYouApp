@@ -36,6 +36,7 @@ import { FollowUpNotesModule } from './follow-up-notes/follow-up-notes.module';
 import { TreatmentPlansModule } from './treatment-plans/treatment-plans.module';
 import { SessionAssessmentsModule } from './session-assessments/session-assessments.module';
 import { AppointmentTypesModule } from './appointment-types/appointment-types.module';
+import { PaymentsModule } from './payments/payments.module';
 import { SupportModule } from './support/support.module';
 import { EmailModule } from './email/email.module';
 
@@ -93,6 +94,7 @@ import { EmailModule } from './email/email.module';
     SessionAssessmentsModule,
     AppointmentTypesModule,
     SupportModule,
+    PaymentsModule,
   ],
 
   controllers: [AppController],
